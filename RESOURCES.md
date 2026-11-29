@@ -143,6 +143,21 @@
 - [12-Factor Agents (HumanLayer)](https://github.com/humanlayer/12-factor-agents)
   生产 Agent 的 12 条工程原则：own your control flow、small focused agents、stateless reducer 等。第 3 周精读。
 
+### 项目启动、ADR 与范围
+
+- [Michael Nygard — Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
+  **第 18 课精读**。ADR 的原始文章：Title / Status / Context / Decision / Consequences，一两页，存在版本控制里；被推翻时新建 ADR 并标 superseded。核心论点：敏捷反对的不是文档，而是没有价值的文档。
+- [Malte Ubl — Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/)
+  **第 18 课（non-goals）**。设计文档的 Context / Goals / Non-goals / Alternatives / Cross-cutting concerns 结构；non-goals 是“本来可以合理成为目标、但被明确放弃”的选项，不是“做不到的事”。
+- [Shape Up — Set Boundaries (Chapter 3)](https://basecamp.com/shapeup/1.2-chapter-03)
+  **第 18 课（范围）**。appetite 是时间预算而不是估算；“fixed time, variable scope”：时间盒不动，砍范围而不是砍质量门。项目契约里的 fallback 是它的落地形式。
+- [Freeman & Pryce — Growing Object-Oriented Software, Guided by Tests](https://www.informit.com/store/growing-object-oriented-software-guided-by-tests-9780321503626)
+  **第 18 课（walking skeleton）**。第 10 章 “The Walking Skeleton”：最薄的一条真实端到端路径，先让系统走起来，再长功能。
+- [ACCU — Walking Skeleton](https://wiki.accu.org/doku.php?id=2015:walking_skeleton)
+  **第 18 课（定义）**。Cockburn 的定义与 Freeman/Pryce 的引用：“a tiny implementation of the system that performs a small end-to-end function… should link together the main architectural components.”
+- [Anthropic — Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+  第 18 课把评测集当作验收契约时重读：20–50 个真实任务起步、任务无歧义且有参考解、capability 与 regression 分开、outcome 与 transcript 都看。详见“评测方法与校准”。
+
 ### 课程与系统学习
 
 - [Hugging Face — AI Agents Course（中文版）](https://huggingface.co/learn/agents-course/zh-CN/unit0/introduction)

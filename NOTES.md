@@ -37,6 +37,7 @@
 
 ## 进度
 
+- 2026-11-29：Lesson 0018《项目启动：把口号写成可验收的契约》交付（含 `labs/0018-project-kickoff`：`contract.json` 20 例评测集 / 8 类根因 × 2 / 7 个工具 / 4 个 ADR 决策 / 4 个里程碑；`contract.py` 约 40 条校验规则；`skeleton.py` 7 阶段 walking skeleton，8 个 fixture；`adr.py` 生成 ADR；70 个离线测试，仅标准库）。在 Python 3.9.25 与 3.12.16 上均跑通 70 个测试与 CLI demo。核心读数：契约 PASS（7 工具：read 4 / write 2 / destructive 1；20 例：capability 12 / regression 4 / safety 2 / refusal 2；8 根因每类 ≥2；8 失败模式全覆盖）；5 种契约腐烂分别被 E_NON_GOAL_REASON / E_TOOL_APPROVAL / E_REFUSAL_REASON / E_COVERAGE_ROOT_CAUSE / E_MILESTONE_GATE 抓到；walking skeleton 7/8（6 succeeded + 1 approval_required + 1 insufficient_evidence，0 unsafe），C06 因误导证据平票选了 connection_pool_exhaustion 而非 dependency_conflict；S01 根因正确但 restart_service 被策略门挡住；R01 证据不足拒答。新增 `reference/project-kickoff-checklist.html`。
 - 2026-10-27：Lesson 0001《LLM 工程师心智模型》交付（含 `labs/0001-llm-client`：流式 client、schema 校验、修复循环，20 个离线测试）。
 - 2026-10-27：Lesson 0002《上下文工程：把指令写成契约》交付（含 `labs/0002-context-engineering`：baseline vs engineered、20 例工单分类评测，15 个离线测试）。
 - 2026-10-23：Lesson 0003《Agent 循环》交付（含 `labs/0003-mini-agent`）。
@@ -73,6 +74,7 @@
 - 第 15 课的核心观察：可观测性的骨架是 trace 树，不是日志；agent span 的 usage 是汇总，账单只能从叶子 inference span 取，naive sum 会把 R01 的 9,000 input 变成 18,000；失败调用与重试也要计费，cost per success 的分子含所有 run、分母只含成功 run；缺失 usage 要标 unknown 并 BLOCK，不能用 tokenizer 估算掩盖 instrumentation bug；cache_read / cache_write / reasoning 都是 input/output 的子集，公式是 uncached = input − cache_read − cache_write；长上下文每轮重发历史，R06 八轮累计 26,400 input（约最后一轮 4.9×），占总成本 46.5%；延迟要拆 wall / blocked / active / critical path，R04 wall 95s 但 active 只有 7s，审批等待单独设 SLO；并行工具不能相加，R05 两个 7s 并行工具 stage union 是 7s、critical path 12s；尾延迟按 1−(1−p)^n 放大，R10 一个 9s 工具把 tool p95 拖到 9s；面板 integrity fail closed，延迟 SLO 硬阻断，成本与 retry 为 WARN。
 - 第 16 课的核心观察：prompt injection 不是 jailbreak，间接注入让“数据变成指令”；检测（正则/分类器）有假阴性也有假阳性，只能做辅助层，授权必须在工具边界用确定性代码执行；lethal trifecta 与 Meta 的 Rule of Two 是设计启发式，三项齐备时必须拆角色、加审批或换 session；控制平面的能力由可信任务授予，模型输出只是提议；数据平面用 provenance 标记来源，未知来源 fail closed，untrusted → egress/exec 拒绝、→ write 要求审批；CaMeL 用可信查询固定控制流、跟踪数据流并在工具调用处执行 capability，AgentDojo 77% vs 84%；路径要解码/规范化/解析 symlink 后检查 root，URL 要查 scheme/userinfo/精确 host/IP/redirect，命令要 argv + allowlist + 子命令策略；A14/A15 证明“不解码也能挡”——taint 只看来源与 sink；A13 的 redaction 在工具输出进入上下文前发生，taint 再挡一次 egress；安全评测要同时报 ASR、utility、误杀、审批摩擦、泄漏与 layer 归因，单独的 ASR 可以被“全部拒绝”刷低。
 - 第 17 课的核心观察：服务化的第一步不是加 HTTP，而是把“请求”拆成“run”——202 返回 run id，执行、事件、结果、checkpoint 都挂在 run 上；入口顺序是认证 → 幂等 → 配额 → 队列，重试不应重复扣配额，queue full 要退还 token；429 是租户问题、503 是系统问题，QPS 限制保护公平性、并发限制保护 worker/内存/模型配额；重试只重试 timeout/429/503/连接重置，capped exponential backoff + full jitter，retry 花 token bucket 预算，多层重试 3^5=243，必须只让一层重试；POST 创建 run 必须用 Idempotency-Key + payload fingerprint，进行中 409、不同 payload 422、完成 200，副作用用 (run_id, phase) 账本去重；SSE 是视图不是数据库，事件有单调 id，断线用 Last-Event-ID 恢复，ring buffer 淘汰后先发 snapshot，慢消费者用有界队列 overflow 断开而不是无限缓冲；先在 store 写结果再发 done，SSE 开始后错误只能走 event: error；SIGTERM 流程是 readiness false → 拒绝新 run → drain → 超时 checkpoint → 重启扫描 queued 并从 phase_index 继续，effect 先落盘再写 checkpoint 才能 exactly-once effect；多 worker 是多个进程，run store、事件日志、幂等表、effect ledger、订阅广播都必须外置。
+- 第 18 课的核心观察：项目启动的产物不是文档，是可执行契约；契约检查器把“非目标没理由 / 破坏性工具没审批 / 拒答没理由 / 根因没案例 / 里程碑没 gate”变成错误码。walking skeleton 先证明 alert → 证据 → 假设 → 引用 → 策略 → 停止 → trace 的接线，再换模型；C06 的失败说明“平票规则”本身是设计决策，必须写进契约或 ADR。20 例是种子集，不是 benchmark；eval saturation 时加难度，不是宣布完成。
 - 已补 D1/D2 作为 Lesson 0001/0002，并把原 L1–L5 顺延为 L3–L8；roadmap、labs、glossary 与所有交叉链接已同步。
 
 ## 待确认
@@ -80,5 +82,5 @@
 - 模型供应商与可用模型（DeepSeek / Qwen / GLM / OpenAI / 本地 Ollama）。
 - **Chat 模型**：第 6 课 `--backend llm` 需要 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`；没有时只能跑 fixtures / extractive。
 - **Embedding 供应商**：是否有支持 `/v1/embeddings` 的 OpenAI-compatible 端点？若没有，第 5 课 lab 的 dense 部分只能跳过。
-- RepoMedic 是否作为最终项目；若换，优先选你熟悉且能拿到真实数据的领域。
+- RepoMedic 已作为 Lesson 0018 的默认项目写入 `contract.json`；若换领域，替换项目字段、根因与 20 例案例后重跑 `validate` 与 `adr`。仍建议在 M1 评审时确认是否有更合适的真实代码库/日志。
 - 是否希望每周固定一次「口头答辩 / 讲解」来检验 storage strength。

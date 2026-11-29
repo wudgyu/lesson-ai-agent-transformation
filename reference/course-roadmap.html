@@ -293,8 +293,8 @@
         <tr><td>D17</td><td><a href="../lessons/0015-observability.html">可观测性与成本：tracing、token 账本、延迟预算</a></td><td>讲 + lab</td><td>trace + 成本面板</td></tr>
         <tr><td>D18</td><td><a href="../lessons/0016-security-permissions.html">安全与权限：注入、沙箱、最小权限、guardrail</a></td><td>讲 + lab</td><td>注入攻击测试报告</td></tr>
         <tr><td>D19</td><td><a href="../lessons/0017-serving.html">Serving：FastAPI、异步、流式、重试、限流</a></td><td>讲 + lab</td><td>可部署的 API 服务</td></tr>
-        <tr><td>D20</td><td>项目启动：需求、架构 ADR、评测集</td><td>设计</td><td>ADR + 里程碑</td></tr>
-        <tr><td>D21</td><td>项目：第一条端到端垂直切片</td><td>做</td><td>告警 → 证据 → 假设</td></tr>
+        <tr><td>D20</td><td><a href="../lessons/0018-project-kickoff.html">项目启动：契约、ADR、评测集</a></td><td>设计</td><td>项目契约 + 20 例评测集 + ADR</td></tr>
+        <tr><td>D21</td><td><a href="../labs/0018-project-kickoff/">项目：第一条端到端垂直切片</a></td><td>做</td><td>告警 → 证据 → 假设 → 审批 → trace</td></tr>
       </tbody>
     </table>
 
@@ -303,9 +303,10 @@
       <li>为一个 Agent 定义可执行的评测标准，并用轨迹而不只是最终答案来定位失败。</li>
       <li>用 trace 回答“这次调用花了多少钱、慢在哪、哪一步选错了工具”。</li>
       <li>识别并防御 prompt injection、工具越权、数据泄露三类主要风险。</li>
+      <li>把一个项目写成可执行契约：20 例评测集、工具风险、ADR、里程碑 gate，并用 walking skeleton 打通端到端。</li>
     </ul>
 
-    <div class="deliverable"><strong>交付物：</strong>生产骨架（API + tracing + eval CI）+ 项目 ADR + 第一条垂直切片。</div>
+    <div class="deliverable"><strong>交付物：</strong>生产骨架（API + tracing + eval CI）+ 项目契约（20 例评测集）+ ADR + 第一条垂直切片。</div>
   </section>
 
   <section class="week-card">
@@ -476,6 +477,8 @@
     &nbsp;·&nbsp;
     <a href="../lessons/0017-serving.html"><strong>→ 第 17 课：服务化</strong></a>
     &nbsp;·&nbsp;
+    <a href="../lessons/0018-project-kickoff.html"><strong>→ 第 18 课：项目启动</strong></a>
+    &nbsp;·&nbsp;
     <a href="glossary.html">术语表</a>
     &nbsp;·&nbsp;
     <a href="tool-design-checklist.html">工具设计清单</a>
@@ -543,6 +546,8 @@
     <a href="../labs/0016-agent-security/">Lab 16</a>
     &nbsp;·&nbsp;
     <a href="../labs/0017-serving/">Lab 17</a>
+    &nbsp;·&nbsp;
+    <a href="../labs/0018-project-kickoff/">Lab 18</a>
   </p>
 
   <div class="source-card">
@@ -559,7 +564,7 @@
   <nav class="footer-nav">
     <a href="../MISSION.md">← 任务说明</a>
     <a href="glossary.html">术语表</a>
-    <a class="next" href="../lessons/0017-serving.html">第 17 课：服务化 →</a>
+    <a class="next" href="../lessons/0018-project-kickoff.html">第 18 课：项目启动 →</a>
   </nav>
 
 </main>

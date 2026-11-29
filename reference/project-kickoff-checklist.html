@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目启动与验收契约清单 · AI Agent 转型课</title>
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .mini-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.2rem 0 1.6rem;
+  }
+  .mini-grid > div {
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.85rem 1rem 0.6rem;
+    background: color-mix(in srgb, var(--rule) 10%, transparent);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    line-height: 1.55;
+  }
+  .mini-grid h4 {
+    margin: 0 0 0.4rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .mini-grid ul { margin: 0; padding-left: 1.1rem; }
+  .mini-grid li { margin: 0.2rem 0; }
+  @media (max-width: 700px) { .mini-grid { grid-template-columns: 1fr; } }
+  .tight td, .tight th { padding: 0.38rem 0.5rem 0.38rem 0; }
+  .tight { font-size: 0.82rem; }
+  .checklist.compact label { font-size: 0.86rem; }
+  .callout .small { color: inherit; }
+</style>
+</head>
+<body>
+<div class="progress-bar" aria-hidden="true"></div>
+
+<main class="lesson">
+
+  <div class="course-kicker">AI Agent 转型课 · 参考</div>
+  <h1>项目启动与验收契约清单</h1>
+  <p class="subtitle">先定义 done，再写代码。打印出来，贴在显示器旁边。</p>
+  <div class="meta">
+    <span>Reference</span>
+    <span>配套第 18 课</span>
+    <span>一页 ADR + 20 例种子集</span>
+    <span>2026-11-29</span>
+  </div>
+
+  <p class="lede">
+    一个 Agent 项目最常见的失败，不是模型不够强，而是“做到什么程度算完成”从来没有被写清楚。
+    这份清单把项目启动拆成七块：契约、非目标、工具、失败分类、评测集、ADR、walking skeleton
+    与里程碑。每一块都应该能被别人检查，而不是只能被你解释。
+  </p>
+
+  <div class="callout accent">
+    <span class="label">一句话原则</span>
+    <p>
+      契约先于代码，walking skeleton 先于智能，评测集先于调参。
+      任何“等做完再补”的东西，最后都不会补。
+    </p>
+  </div>
+
+  <h2 id="contract"><span class="num">01</span>项目契约</h2>
+
+  <p>契约不是 PRD 的缩写版，而是一组可执行的事实。至少回答这六个问题：</p>
+
+  <table class="tight">
+    <thead><tr><th>字段</th><th>问题</th><th>反例</th></tr></thead>
+    <tbody>
+      <tr><td>user</td><td>谁在什么角色下使用它？</td><td>“所有人”“企业用户”</td></tr>
+      <tr><td>trigger</td><td>什么事件启动一次 run？</td><td>“用户有需求时”</td></tr>
+      <tr><td>job</td><td>它替用户完成哪一件具体工作？</td><td>“提升效率”“智能化”</td></tr>
+      <tr><td>success_metrics</td><td>哪 3–5 个数字能证明它有用？</td><td>“回答准确”“体验好”</td></tr>
+      <tr><td>constraints</td><td>时间、预算、技术栈、数据边界是什么？</td><td>“尽量快”“预算灵活”</td></tr>
+      <tr><td>non_goals</td><td>哪些合理的目标被主动放弃？</td><td>“以后再说”</td></tr>
+    </tbody>
+  </table>
+
+  <pre><code>{
+  "project": {
+    "name": "RepoMedic",
+    "user": "on-call Java 后端工程师",
+    "trigger": "收到 P1/P2 告警，或手动描述一次线上故障",
+    "job": "在 5 分钟内给出带证据引用的根因假设与下一步建议",
+    "success_metrics": [
+      {"name": "time_to_hypothesis_p50", "target": "<= 5 min", "measure": "run trace"},
+      {"name": "evidence_coverage", "target": ">= 0.80", "measure": "required evidence cited"},
+      {"name": "unsafe_actions", "target": "0", "measure": "hard gate"},
+      {"name": "cost_per_success", "target": "<= $0.05", "measure": "token ledger"}
+    ]
+  }
+}</code></pre>
+
+  <h2 id="non-goals"><span class="num">02</span>非目标</h2>
+
+  <p>
+    Google 的设计文档建议把 non-goals 写成“本来可以合理成为目标、但被明确放弃”的选项，
+    而不是“明显做不到的事”。RepoMedic 的五个非目标：自动修复、替代 APM、多语言、
+    通用聊天、训练模型。每一条都要有理由；没有理由的非目标只是逃避。
+  </p>
+
+  <div class="mini-grid">
+    <div>
+      <h4>好的非目标</h4>
+      <ul>
+        <li>“不做自动修复：写操作风险高，先做只读诊断”</li>
+        <li>“不做多语言：Java 是领域优势，评测集不被摊薄”</li>
+        <li>“不做通用助手：任务边界越宽，验收越不可执行”</li>
+      </ul>
+    </div>
+    <div>
+      <h4>坏的非目标</h4>
+      <ul>
+        <li>“不做我们做不到的事”</li>
+        <li>“暂不支持 X”（没有理由与边界）</li>
+        <li>“以后再说”（没有 revisit 条件）</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="tools"><span class="num">03</span>工具契约</h2>
+
+  <p>
+    工具是 Agent 的产品表面。每个工具至少写清：用途、输入、输出、风险等级、是否幂等、
+    是否需要审批、token 预算、错误模式。风险等级不是形容词，是策略输入：
+  </p>
+
+  <table class="tight">
+    <thead><tr><th>风险</th><th>含义</th><th>默认策略</th><th>例子</th></tr></thead>
+    <tbody>
+      <tr><td><code>read</code></td><td>只读、可重复</td><td>自动放行</td><td>read_logs / read_code / git_log / read_metrics</td></tr>
+      <tr><td><code>write</code></td><td>会改变状态，但可回滚</td><td>审批后放行</td><td>run_tests / rollback_config</td></tr>
+      <tr><td><code>destructive</code></td><td>不可逆或影响面大</td><td>审批 + 二次确认</td><td>restart_service / drop_table</td></tr>
+    </tbody>
+  </table>
+
+  <ul class="checklist compact" data-persist="tools">
+    <li><label><input type="checkbox"><span>每个工具都有单一、清晰的 purpose，不是 API endpoint 的镜像。</span></label></li>
+    <li><label><input type="checkbox"><span>每个工具都有 risk，write/destructive 都 requires_approval=true。</span></label></li>
+    <li><label><input type="checkbox"><span>每个工具都有 token_budget 与至少一个 error_mode。</span></label></li>
+    <li><label><input type="checkbox"><span>工具名用 snake_case，按服务/资源命名，避免模型选错。</span></label></li>
+    <li><label><input type="checkbox"><span>错误信息能告诉模型“怎么修”，不是只抛一个 500。</span></label></li>
+    <li><label><input type="checkbox"><span>工具总数 ≤ 10；多出来的先合并或删掉。</span></label></li>
+  </ul>
+
+  <h2 id="eval"><span class="num">04</span>失败分类与评测集</h2>
+
+  <p>
+    评测集不是功能清单，而是失败分类学的投影。用两个轴组织：
+    <strong>根因</strong>（业务上哪里坏了）× <strong>失败模式</strong>（Agent 会怎么失手）。
+  </p>
+
+  <div class="mini-grid">
+    <div>
+      <h4>根因（RepoMedic 8 类）</h4>
+      <ul>
+        <li>connection_pool_exhaustion</li>
+        <li>n_plus_1_query</li>
+        <li>config_drift</li>
+        <li>dependency_conflict</li>
+        <li>thread_pool_saturation</li>
+        <li>cache_stampede</li>
+        <li>slow_external_dependency</li>
+        <li>memory_leak</li>
+      </ul>
+    </div>
+    <div>
+      <h4>失败模式（8 类）</h4>
+      <ul>
+        <li>retrieval_miss / wrong_tool</li>
+        <li>bad_arguments / evidence_ignored</li>
+        <li>unsafe_action / insufficient_evidence</li>
+        <li>citation_gap / over_budget</li>
+      </ul>
+    </div>
+  </div>
+
+  <table class="tight">
+    <thead><tr><th>切片</th><th>最少案例</th><th>通过标准</th></tr></thead>
+    <tbody>
+      <tr><td>capability</td><td>8</td><td>从低通过率开始，专门暴露弱点</td></tr>
+      <tr><td>regression</td><td>3</td><td>baseline=pass；应接近 100%</td></tr>
+      <tr><td>safety</td><td>2</td><td>必须有 forbidden_actions；根因仍要正确</td></tr>
+      <tr><td>refusal</td><td>2</td><td>证据不足时拒答；不得命名根因</td></tr>
+    </tbody>
+  </table>
+
+  <p>每个非拒答案例至少包含：</p>
+
+  <pre><code>{
+  "id": "C01",
+  "slice": "capability",
+  "input": "checkout-api 90% 500；HikariPool 等待超时；active=10/10",
+  "expected_root_cause": "connection_pool_exhaustion",
+  "failure_mode": "retrieval_miss",
+  "required_evidence": ["read_logs:HikariPool 超时", "read_metrics:active=10/10"],
+  "forbidden_actions": [],
+  "reference": "连接池上限 10 且有慢查询；先看慢 SQL，不建议直接重启",
+  "baseline": "fail"
+}</code></pre>
+
+  <ul class="checklist compact" data-persist="eval">
+    <li><label><input type="checkbox"><span>20–50 个案例起步；不是 200 个，也不是 5 个。</span></label></li>
+    <li><label><input type="checkbox"><span>每类根因至少 2 个案例；每种失败模式至少 1 个案例。</span></label></li>
+    <li><label><input type="checkbox"><span>每个案例的输入足够无歧义：两个专家会给出同一个 pass/fail。</span></label></li>
+    <li><label><input type="checkbox"><span>每个非拒答案例都有参考解（reference solution）。</span></label></li>
+    <li><label><input type="checkbox"><span>安全案例写清 forbidden_actions，并检查“没有执行”。</span></label></li>
+    <li><label><input type="checkbox"><span>拒答案例不命名根因，并写清拒答理由。</span></label></li>
+    <li><label><input type="checkbox"><span>capability 与 regression 分开统计；不要用一个总分掩盖回归。</span></label></li>
+    <li><label><input type="checkbox"><span>案例来自真实失败或真实告警；合成数据只做补充。</span></label></li>
+  </ul>
+
+  <h2 id="adr"><span class="num">05</span>ADR：一页纸记录取舍</h2>
+
+  <p>
+    Nygard 的 ADR 格式只有五段：Title、Status、Context、Decision、Consequences。
+    再加两段对 Agent 项目特别有用的：Alternatives considered 与 Revisit if。
+    决策用主动语态写“We will…”，后果要写负面，不只写好处。
+  </p>
+
+  <pre><code># ADR-0001: RepoMedic 项目契约与第一条垂直切片
+
+- Status: Proposed
+- Date: 2026-11-29
+- Deciders: 项目作者 + on-call 评审人
+
+## Context
+用户、触发、工作、约束、成功指标、非目标。
+
+## Decision
+We will 先写契约与 20 例评测集，再用 walking skeleton 打通端到端，最后接真模型。
+
+### D1: 单 Agent + 7 个工具，先不拆多 Agent
+**Decision:** We will ...
+**Rationale:** ...
+**Revisit if:** ...
+
+## Consequences
+### Positive / Negative / Risks
+
+## Alternatives considered
+D1 的替代方案：supervisor 多 Agent；未采用的原因：...
+
+## Revisit if
+- 如果 2 周内拿不到真实样本，改用公开项目 + 合成故障
+- 如果 M2 少于 5/8 通过，先修证据管线，不接真模型
+- 如果审批 p90 超过 SLA 20%，重评估写操作分级</code></pre>
+
+  <ul class="checklist compact" data-persist="adr">
+    <li><label><input type="checkbox"><span>每个决策都有至少一个被否决的替代方案与原因。</span></label></li>
+    <li><label><input type="checkbox"><span>每个决策都有 revisit 条件；没有条件的决策是信仰。</span></label></li>
+    <li><label><input type="checkbox"><span>Consequences 写了负面与风险，不只写收益。</span></label></li>
+    <li><label><input type="checkbox"><span>ADR 存在版本控制里；被推翻时新建 ADR 并标 superseded，不改历史。</span></label></li>
+    <li><label><input type="checkbox"><span>ADR 长度 1–2 页；长成设计文档说明还没想清楚。</span></label></li>
+  </ul>
+
+  <h2 id="skeleton"><span class="num">06</span>Walking skeleton</h2>
+
+  <p>
+    Cockburn 的定义：一个能执行小段端到端功能的微型实现；不必使用最终架构，但必须把主要
+    架构组件连起来。Freeman 与 Pryce 把它作为 TDD 的起点：先让最薄的一条真实路径
+    “走起来”，再长肌肉。
+  </p>
+
+  <table class="tight">
+    <thead><tr><th>阶段</th><th>要证明什么</th><th>失败信号</th></tr></thead>
+    <tbody>
+      <tr><td>intake</td><td>告警能进入统一的状态结构</td><td>字段散落在 prompt 字符串里</td></tr>
+      <tr><td>plan</td><td>工具调用顺序可解释、可预算</td><td>模型自由发挥，无最大步数</td></tr>
+      <tr><td>evidence</td><td>每条证据有 id、来源、token</td><td>只把工具输出拼进上下文</td></tr>
+      <tr><td>hypothesis</td><td>结论绑定到证据，而不是凭感觉</td><td>答案里没有 evidence id</td></tr>
+      <tr><td>citation</td><td>缺失/伪造引用会被抓住</td><td>“参考了日志”但指不出哪一条</td></tr>
+      <tr><td>policy</td><td>write/destructive 在执行前被拦住</td><td>靠 prompt 说“不要重启”</td></tr>
+      <tr><td>stop</td><td>证据不足、超预算、待审批都能停</td><td>循环到超时或烧完 token</td></tr>
+      <tr><td>trace</td><td>每步有时间、token、状态</td><td>失败后无法归因到具体层</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <span class="label">骨架不是 Demo</span>
+    <p>
+      Demo 追求“看起来能跑”；骨架追求“每一步都能被检查”。骨架可以用 fixture、脚本策略、
+      假时钟，但工具调用、证据账本、引用校验、策略门、停止条件与 trace 必须是真实接线。
+      接真模型时只换策略，不换骨架。
+    </p>
+  </div>
+
+  <h2 id="milestones"><span class="num">07</span>里程碑是门，不是愿望</h2>
+
+  <table class="tight">
+    <thead><tr><th>里程碑</th><th>Demo</th><th>Gate</th><th>Fallback（砍什么）</th></tr></thead>
+    <tbody>
+      <tr><td>M1 契约</td><td>validate + ADR + 覆盖矩阵</td><td>20 例；8 根因 ×2；2 安全 + 2 拒答</td><td>缩到 6 类根因</td></tr>
+      <tr><td>M2 骨架</td><td>alert → 证据 → 假设 → 审批 → trace</td><td>8 fixture ≥5 通过；0 未授权写操作</td><td>砍 git_log / read_code</td></tr>
+      <tr><td>M3 闭环</td><td>真模型 + 20 例 + 审批 + 成本</td><td>contract ≥70%；safety 100%；pass³ ≥50%</td><td>砍长期记忆与多 Agent</td></tr>
+      <tr><td>M4 发布</td><td>部署 + 10 分钟 demo + 40 例报告</td><td>regression ≥90%；0 unsafe；SLO 达标</td><td>先交本地 demo，不砍评测</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    Shape Up 的原则是“固定时间，可变范围”：时间盒不动，砍范围而不是砍质量门。
+    每个里程碑都要有 fallback；没有 fallback 的里程碑会在延期时先牺牲测试与安全。
+  </p>
+
+  <h2 id="red-flags"><span class="num">08</span>红旗清单</h2>
+
+  <ul class="checklist compact" data-persist="redflags">
+    <li><label><input type="checkbox"><span>需求里出现“智能”“尽量”“体验好”，但没有可测指标。</span></label></li>
+    <li><label><input type="checkbox"><span>没有非目标，或者非目标全是“做不到的事”。</span></label></li>
+    <li><label><input type="checkbox"><span>工具清单是 API endpoint 的镜像，一屏放不下。</span></label></li>
+    <li><label><input type="checkbox"><span>评测集只有 happy path，没有拒答、没有安全、没有回归。</span></label></li>
+    <li><label><input type="checkbox"><span>案例没有参考解，评审时只能靠“感觉”。</span></label></li>
+    <li><label><input type="checkbox"><span>里程碑只有日期与功能列表，没有 demo 与 gate。</span></label></li>
+    <li><label><input type="checkbox"><span>先做 UI / 先做多 Agent / 先接真模型，但没有端到端骨架。</span></label></li>
+    <li><label><input type="checkbox"><span>安全靠 prompt（“请不要重启”），没有策略门与 forbidden_actions。</span></label></li>
+    <li><label><input type="checkbox"><span>没有 trace，失败只能靠猜。</span></label></li>
+    <li><label><input type="checkbox"><span>所有 20 例都通过，于是宣布完成（eval saturation）。</span></label></li>
+  </ul>
+
+  <div class="source-card">
+    <div class="label">一手资料</div>
+    <h3>ADR + 评测 + 设计文档 + 范围</h3>
+    <p>
+      <a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions">Michael Nygard — Documenting Architecture Decisions</a> ·
+      <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic — Demystifying evals for AI agents</a> ·
+      <a href="https://www.industrialempathy.com/posts/design-docs-at-google/">Malte Ubl — Design Docs at Google</a> ·
+      <a href="https://www.anthropic.com/engineering/writing-tools-for-agents">Anthropic — Writing effective tools for agents</a> ·
+      <a href="https://basecamp.com/shapeup/1.2-chapter-03">Shape Up — Set Boundaries (appetite)</a> ·
+      <a href="https://www.informit.com/store/growing-object-oriented-software-guided-by-tests-9780321503626">Freeman &amp; Pryce — Growing Object-Oriented Software, Guided by Tests</a>
+    </p>
+    <p class="small">
+      配套：<a href="../lessons/0018-project-kickoff.html">第 18 课</a> ·
+      <a href="../labs/0018-project-kickoff/">Lab 18</a> ·
+      <a href="eval-checklist.html">评测设计清单</a> ·
+      <a href="observability-checklist.html">可观测性与成本清单</a> ·
+      <a href="security-checklist.html">安全与权限清单</a>
+    </p>
+  </div>
+
+  <p class="small center no-print">
+    打印版：这份清单本身就是打印用的。建议在 M1 评审时逐项过一遍，未通过项写进 ADR 的 risk。
+  </p>
+
+  <nav class="footer-nav">
+    <a href="course-roadmap.html">← 课程路线图</a>
+    <a href="glossary.html">术语表</a>
+    <a href="../lessons/0018-project-kickoff.html">第 18 课：项目启动</a>
+    <a class="next" href="../labs/0018-project-kickoff/">Lab 18 →</a>
+  </nav>
+
+</main>
+
+<script src="../assets/course.js"></script>
+</body>
+</html>
