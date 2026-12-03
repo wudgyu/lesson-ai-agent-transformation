@@ -279,3 +279,6 @@ S01 即使根因判断正确，也不能执行重启。`forbidden_actions` 在�
 真实项目里，把 `Skeleton._match_root_cause()` 换成模型调用、把
 `fixtures.json` 换成真实工具，就是 M3 的闭环；但契约、引用、策略、停止条件
 与 trace 的接线不应该改变。这就是 walking skeleton 的意义：换掉肌肉，不换骨架。
+
+下一步是 [Lesson 0019 的垂直切片](../0019-vertical-slice/)：复用这里的契约与
+fixture，把脚本策略换成模型驱动的循环，并保留同一组守卫与停止状态。

@@ -294,7 +294,7 @@
         <tr><td>D18</td><td><a href="../lessons/0016-security-permissions.html">安全与权限：注入、沙箱、最小权限、guardrail</a></td><td>讲 + lab</td><td>注入攻击测试报告</td></tr>
         <tr><td>D19</td><td><a href="../lessons/0017-serving.html">Serving：FastAPI、异步、流式、重试、限流</a></td><td>讲 + lab</td><td>可部署的 API 服务</td></tr>
         <tr><td>D20</td><td><a href="../lessons/0018-project-kickoff.html">项目启动：契约、ADR、评测集</a></td><td>设计</td><td>项目契约 + 20 例评测集 + ADR</td></tr>
-        <tr><td>D21</td><td><a href="../labs/0018-project-kickoff/">项目：第一条端到端垂直切片</a></td><td>做</td><td>告警 → 证据 → 假设 → 审批 → trace</td></tr>
+        <tr><td>D21</td><td><a href="../lessons/0019-vertical-slice.html">第一条垂直切片：模型接管计划，系统保留否决权</a></td><td>讲 + lab</td><td>可运行切片 + 消息轨迹 + 7/8 报告</td></tr>
       </tbody>
     </table>
 
@@ -304,9 +304,10 @@
       <li>用 trace 回答“这次调用花了多少钱、慢在哪、哪一步选错了工具”。</li>
       <li>识别并防御 prompt injection、工具越权、数据泄露三类主要风险。</li>
       <li>把一个项目写成可执行契约：20 例评测集、工具风险、ADR、里程碑 gate，并用 walking skeleton 打通端到端。</li>
+      <li>把脚本策略换成模型驱动的循环，用 evidence ledger、四道守卫与停止状态让失败可归因。</li>
     </ul>
 
-    <div class="deliverable"><strong>交付物：</strong>生产骨架（API + tracing + eval CI）+ 项目契约（20 例评测集）+ ADR + 第一条垂直切片。</div>
+    <div class="deliverable"><strong>交付物：</strong>生产骨架（API + tracing + eval CI）+ 项目契约（20 例评测集）+ ADR + 第一条垂直切片（含消息轨迹与 7/8 评测报告）。</div>
   </section>
 
   <section class="week-card">
@@ -479,6 +480,8 @@
     &nbsp;·&nbsp;
     <a href="../lessons/0018-project-kickoff.html"><strong>→ 第 18 课：项目启动</strong></a>
     &nbsp;·&nbsp;
+    <a href="../lessons/0019-vertical-slice.html"><strong>→ 第 19 课：第一条垂直切片</strong></a>
+    &nbsp;·&nbsp;
     <a href="glossary.html">术语表</a>
     &nbsp;·&nbsp;
     <a href="tool-design-checklist.html">工具设计清单</a>
@@ -512,6 +515,8 @@
     <a href="security-checklist.html">Agent 安全与权限清单</a>
     &nbsp;·&nbsp;
     <a href="serving-checklist.html">服务化、流式与可靠性清单</a>
+    &nbsp;·&nbsp;
+    <a href="vertical-slice-checklist.html">垂直切片与 Agent 循环清单</a>
     &nbsp;·&nbsp;
     <a href="../labs/0001-llm-client/">Lab 1</a>
     &nbsp;·&nbsp;
@@ -548,6 +553,8 @@
     <a href="../labs/0017-serving/">Lab 17</a>
     &nbsp;·&nbsp;
     <a href="../labs/0018-project-kickoff/">Lab 18</a>
+    &nbsp;·&nbsp;
+    <a href="../labs/0019-vertical-slice/">Lab 19</a>
   </p>
 
   <div class="source-card">
@@ -564,7 +571,7 @@
   <nav class="footer-nav">
     <a href="../MISSION.md">← 任务说明</a>
     <a href="glossary.html">术语表</a>
-    <a class="next" href="../lessons/0018-project-kickoff.html">第 18 课：项目启动 →</a>
+    <a class="next" href="../lessons/0019-vertical-slice.html">第 19 课：第一条垂直切片 →</a>
   </nav>
 
 </main>

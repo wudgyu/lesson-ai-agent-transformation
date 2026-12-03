@@ -1,6 +1,6 @@
 # AI Agent 开发 Resources
 
-> 最后核验：2026-11-23。优先一手资料；中文材料仅作术语对照与补充。
+> 最后核验：2026-12-03。优先一手资料；中文材料仅作术语对照与补充。
 > 使用方式：每节课会指定「本课精读」；其余条目按需查阅，不必通读。
 
 ## Knowledge
@@ -142,6 +142,12 @@
   经典分类：Planning / Memory / Tool Use。用于建立全局地图，不是实现指南。
 - [12-Factor Agents (HumanLayer)](https://github.com/humanlayer/12-factor-agents)
   生产 Agent 的 12 条工程原则：own your control flow、small focused agents、stateless reducer 等。第 3 周精读。
+- [12-Factor Agents — Factor 3: Own your context window](https://github.com/humanlayer/12-factor-agents/blob/main/content/factor-03-own-your-context-window.md)
+  **第 19 课精读**。“到目前为止发生了什么，下一步做什么”；标准消息格式与自定义上下文格式的取舍；错误与工具结果如何进入上下文。
+- [12-Factor Agents — Factor 8: Own your control flow](https://github.com/humanlayer/12-factor-agents/blob/main/content/factor-08-own-your-control-flow.md)
+  **第 19 课精读**。控制流在自己手里：高风险工具调用跳出循环等审批；在工具选择与工具执行之间暂停/恢复；logging、rate limit、durable sleep 都归控制流。
+- [12-Factor Agents — Factor 9: Compact Errors into Context Window](https://github.com/humanlayer/12-factor-agents/blob/main/content/factor-09-compact-errors.md)
+  **第 19 课精读**。错误压缩回灌、self-healing、consecutive error counter；回灌太多会让 agent 打转，需要控制流与上下文配合。
 
 ### 项目启动、ADR 与范围
 

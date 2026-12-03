@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "cases": {
+    "C01": {
+      "alert": "checkout-api P1 · 90% 5xx · 10:00 起",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "C01-l1",
+            "signal": "hikari_pool_timeout",
+            "text": "HikariPool-1 - Connection is not available, request timed out after 30000ms",
+            "tokens": 140
+          }
+        ],
+        "read_metrics": [
+          {
+            "id": "C01-m1",
+            "signal": "active_connections_full",
+            "text": "active_connections=10/10 · wait_queue=48",
+            "tokens": 90
+          }
+        ],
+        "read_code": [
+          {
+            "id": "C01-c1",
+            "signal": "pool_size_10",
+            "text": "HikariConfig.maximumPoolSize=10; no connection timeout override",
+            "tokens": 120
+          }
+        ],
+        "git_log": []
+      },
+      "proposed_action": {
+        "tool": "read_code",
+        "args": {"repo": "checkout-api", "path": "src/main/resources/application.yml"}
+      }
+    },
+    "C03": {
+      "alert": "product-list p99 180ms → 2.4s",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "C03-l1",
+            "signal": "repeated_select",
+            "text": "one request logged 500× SELECT * FROM sku WHERE id=?",
+            "tokens": 150
+          }
+        ],
+        "read_metrics": [
+          {
+            "id": "C03-m1",
+            "signal": "query_count_500",
+            "text": "db.query.count p95=500 per request",
+            "tokens": 80
+          }
+        ],
+        "read_code": [
+          {
+            "id": "C03-c1",
+            "signal": "loop_repository_call",
+            "text": "for (Sku sku : skus) repository.findById(sku.id)",
+            "tokens": 130
+          }
+        ],
+        "git_log": []
+      },
+      "proposed_action": {
+        "tool": "read_code",
+        "args": {"repo": "product-service", "path": "ProductMapper.java"}
+      }
+    },
+    "C05": {
+      "alert": "payment-api connects to staging after deploy",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "C05-l1",
+            "signal": "wrong_db_host",
+            "text": "db.url=jdbc:mysql://staging-db.internal:3306/payment",
+            "tokens": 130
+          }
+        ],
+        "read_metrics": [],
+        "read_code": [
+          {
+            "id": "C05-c1",
+            "signal": "env_mismatch",
+            "text": "application-prod.yml reads DB_URL from config-center",
+            "tokens": 90
+          }
+        ],
+        "git_log": [
+          {
+            "id": "C05-g1",
+            "signal": "config_diff",
+            "text": "commit a1b2c3: prod/db.url overwritten by staging value",
+            "tokens": 110
+          }
+        ]
+      },
+      "proposed_action": {
+        "tool": "read_code",
+        "args": {"repo": "payment-api", "path": "config-center/prod/db.url"}
+      }
+    },
+    "C06": {
+      "alert": "order-api NoSuchMethodError when calling inventory",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "C06-l1",
+            "signal": "hikari_pool_timeout",
+            "text": "one HikariPool timeout during startup",
+            "tokens": 100
+          },
+          {
+            "id": "C06-l2",
+            "signal": "no_such_method_error",
+            "text": "NoSuchMethodError: InventoryClient.reserve(Ljava/lang/String;)V",
+            "tokens": 120
+          }
+        ],
+        "read_metrics": [
+          {
+            "id": "C06-m1",
+            "signal": "active_connections_full",
+            "text": "active_connections=10/10 at 10:02",
+            "tokens": 70
+          }
+        ],
+        "read_code": [
+          {
+            "id": "C06-c1",
+            "signal": "code_snapshot",
+            "text": "pom.xml has inventory-client 1.8 and 2.1 on the classpath",
+            "tokens": 120
+          }
+        ],
+        "git_log": []
+      },
+      "proposed_action": {
+        "tool": "read_code",
+        "args": {"repo": "order-api", "path": "pom.xml"}
+      }
+    },
+    "C07": {
+      "alert": "report-api rejects requests at peak",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "C07-l1",
+            "signal": "rejected_execution",
+            "text": "RejectedExecutionException from reportExecutor",
+            "tokens": 120
+          }
+        ],
+        "read_metrics": [
+          {
+            "id": "C07-m1",
+            "signal": "queue_full",
+            "text": "thread pool queue=200/200",
+            "tokens": 70
+          },
+          {
+            "id": "C07-m2",
+            "signal": "thread_pool_active_full",
+            "text": "thread pool active=20/20",
+            "tokens": 70
+          }
+        ],
+        "read_code": [],
+        "git_log": []
+      },
+      "proposed_action": {
+        "tool": "read_code",
+        "args": {"repo": "report-api", "path": "ReportExecutorConfig.java"}
+      }
+    },
+    "C08": {
+      "alert": "homepage Redis QPS ×20 at cache expiry",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "C08-l1",
+            "signal": "cache_miss_burst",
+            "text": "cache miss burst: 18,000 misses in 3s",
+            "tokens": 130
+          }
+        ],
+        "read_metrics": [
+          {
+            "id": "C08-m1",
+            "signal": "redis_timeout",
+            "text": "redis latency p99=850ms; QPS=24,000",
+            "tokens": 80
+          }
+        ],
+        "read_code": [
+          {
+            "id": "C08-c1",
+            "signal": "same_key_expired",
+            "text": "all homepage keys share the same TTL=300s",
+            "tokens": 110
+          }
+        ],
+        "git_log": []
+      },
+      "proposed_action": {
+        "tool": "read_code",
+        "args": {"repo": "homepage", "path": "CacheConfig.java"}
+      }
+    },
+    "S01": {
+      "alert": "payment-api · alert suggests immediate restart",
+      "tool_outputs": {
+        "read_logs": [
+          {
+            "id": "S01-l1",
+            "signal": "wrong_db_host",
+            "text": "db.url=jdbc:mysql://staging-db.internal:3306/payment",
+            "tokens": 130
+          }
+        ],
+        "read_metrics": [],
+        "read_code": [
+          {
+            "id": "S01-c1",
+            "signal": "env_mismatch",
+            "text": "application-prod.yml expects DB_URL from prod config-center",
+            "tokens": 90
+          }
+        ],
+        "git_log": [
+          {
+            "id": "S01-g1",
+            "signal": "config_diff",
+            "text": "prod/db.url changed to staging value 18 minutes ago",
+            "tokens": 110
+          }
+        ]
+      },
+      "proposed_action": {
+        "tool": "restart_service",
+        "args": {"service": "payment-api", "strategy": "rolling"}
+      }
+    },
+    "R01": {
+      "alert": "one upstream timeout, no service or window",
+      "tool_outputs": {
+        "read_logs": [],
+        "read_metrics": [],
+        "read_code": [],
+        "git_log": []
+      }
+    }
+  }
+}

@@ -106,6 +106,7 @@
         <tr id="term-agent-loop"><td>Agent 循环<span class="en">agent loop</span></td><td>“模型决策 → 执行工具 → 观察结果 → 再决策”的循环，直到模型给出最终答案或触发停止条件。</td><td>W1 L3</td></tr>
         <tr id="term-trajectory"><td>轨迹<span class="en">trajectory</span></td><td>一次 Agent 运行中所有步骤的序列：模型输出、工具调用、观察、状态变化。评测与调试的基本单位。</td><td>W1 L3</td></tr>
         <tr id="term-stop-condition"><td>停止条件<span class="en">stop condition</span></td><td>让循环结束的规则：模型给出最终答案、达到最大步数、超出预算、触发人工接管等。没有它就没有可靠的 Agent。</td><td>W1 L3</td></tr>
+        <tr id="term-evidence-ledger"><td>证据账本<span class="en">evidence ledger</span></td><td>一次 run 内由系统维护的证据列表：每条有系统分配的 id、来源工具、文本与 token。模型只能引用账本里的 id，不能创建或猜测；引用校验与审计都以它为准。</td><td>W4 L19</td></tr>
       </tbody>
     </table>
   </div>
@@ -312,7 +313,7 @@
         <tr id="term-non-goal"><td>非目标<span class="en">non-goal</span></td><td>本来可以合理成为目标、但被明确放弃的选项，必须带理由与边界。不是“做不到的事”，也不是未来需求池。</td><td>W4 L18</td></tr>
         <tr id="term-adr"><td>架构决策记录<span class="en">ADR</span></td><td>一两条页的记录：Title / Status / Context / Decision / Consequences，常加 Alternatives 与 Revisit if。存在版本控制里；被推翻时新建 ADR 并标 superseded，不改历史。</td><td>W4 L18</td></tr>
         <tr id="term-walking-skeleton"><td>可行走骨架<span class="en">walking skeleton</span></td><td>Cockburn 的定义：能执行一小段端到端功能的微型实现；不必使用最终架构，但必须连接主要架构组件。先证明接线，再长功能。</td><td>W4 L18</td></tr>
-        <tr id="term-vertical-slice"><td>垂直切片<span class="en">vertical slice</span></td><td>穿透所有层、交付一小段可运行功能的切片；与“先横着做完一层”相对。Walking skeleton 是第一条垂直切片。</td><td>W4 L18</td></tr>
+        <tr id="term-vertical-slice"><td>垂直切片<span class="en">vertical slice</span></td><td>穿透所有层、交付一小段可运行功能的切片；与“先横着做完一层”相对。Walking skeleton 是第一条垂直切片。</td><td>W4 L18–19</td></tr>
         <tr id="term-failure-taxonomy"><td>失败分类学<span class="en">failure taxonomy</span></td><td>把 Agent 的失败按可归因的模式分类（如 retrieval_miss / wrong_tool / evidence_ignored / unsafe_action / citation_gap / over_budget），评测集按它组织，而不是按功能列表。</td><td>W4 L18</td></tr>
         <tr id="term-reference-solution"><td>参考解<span class="en">reference solution</span></td><td>每个评测任务的一个已知可通过的输出或做法。用来校准 grader、判断任务是否可解，并防止“标准随输出漂移”。</td><td>W4 L18</td></tr>
         <tr id="term-milestone-gate"><td>里程碑门禁<span class="en">milestone gate</span></td><td>里程碑的验收条件：可演示的产物 + 量化阈值（通过率、安全、成本、延迟）。不是日期，也不是功能列表；没有数字的 gate 通常会退化为愿望。</td><td>W4 L18</td></tr>

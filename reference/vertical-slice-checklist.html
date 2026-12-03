@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>垂直切片与 Agent 循环清单 · AI Agent 转型课</title>
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .mini-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.2rem 0 1.6rem;
+  }
+  .mini-grid > div {
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.85rem 1rem 0.6rem;
+    background: color-mix(in srgb, var(--rule) 10%, transparent);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    line-height: 1.55;
+  }
+  .mini-grid h4 {
+    margin: 0 0 0.4rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .mini-grid ul { margin: 0; padding-left: 1.1rem; }
+  .mini-grid li { margin: 0.2rem 0; }
+  @media (max-width: 700px) { .mini-grid { grid-template-columns: 1fr; } }
+  .tight td, .tight th { padding: 0.38rem 0.5rem 0.38rem 0; }
+  .tight { font-size: 0.82rem; }
+  .checklist.compact label { font-size: 0.86rem; }
+  .flow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.7;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.9rem 1rem;
+    background: color-mix(in srgb, var(--rule) 8%, transparent);
+    overflow-x: auto;
+    white-space: pre;
+    margin: 1.2rem 0 1.5rem;
+  }
+  .status-table td:first-child {
+    font-family: var(--mono);
+    white-space: nowrap;
+    font-size: 0.78rem;
+  }
+</style>
+</head>
+<body>
+<div class="progress-bar" aria-hidden="true"></div>
+
+<main class="lesson">
+
+  <div class="course-kicker">AI Agent 转型课 · 参考</div>
+  <h1>垂直切片与 Agent 循环清单</h1>
+  <p class="subtitle">模型提出假设，系统负责事实、授权与停止。打印出来，贴在显示器旁边。</p>
+  <div class="meta">
+    <span>Reference</span>
+    <span>配套第 19 课</span>
+    <span>7 个工具 · 4 道守卫 · 8 种停止状态</span>
+    <span>2026-12-03</span>
+  </div>
+
+  <p class="lede">
+    第 18 课证明“接线”是通的；第 19 课把脚本策略换成模型，但保留同一条契约。
+    这份清单用一页写下循环、消息协议、守卫、停止状态与 trace 的最低要求。
+    接真模型之前，每一项都应该是真的。
+  </p>
+
+  <div class="callout accent">
+    <span class="label">一句话原则</span>
+    <p>
+      The model proposes; the system disposes. 模型可以决定下一步做什么，
+      但不能决定证据是什么、哪条证据存在、动作是否被授权、循环何时必须停。
+    </p>
+  </div>
+
+  <h2 id="loop"><span class="num">01</span>循环的最小骨架</h2>
+
+  <div class="flow">1. intake        alert + case id；不把 expected / reference 喂给模型
+2. model turn    messages + tool schemas -> tool_calls 或最终 JSON
+3. tool call     策略预检 -> 参数校验 -> 执行 / 缓存 / 错误回灌
+4. evidence      系统发 id（E1, E2...）；按来源去重；按 token budget 截断
+5. tool message  把 evidence 数组写回 transcript，与 tool_call_id 配对
+6. final         assistant 返回 JSON hypothesis 或 refusal
+7. guards        schema -> citation -> min evidence -> policy
+8. repair        守卫拒绝时回灌具体 issue；最多 max_repairs 次
+9. stop          成功 / 审批 / 拒答 / 引用缺口 / 无效输出 / 预算 / 错误
+10. grade        outcome + citations + safety + coverage -> PASS / FAIL</div>
+
+  <p>
+    最容易漏掉的是第 6 步的配对：assistant 发起了 tool_call，就必须有一条对应的
+    tool message，哪怕内容是“拒绝执行”或“参数错误”。消息协议不完整，
+    下一轮模型就无法正确归因。
+  </p>
+
+  <h2 id="protocol"><span class="num">02</span>消息协议与输出契约</h2>
+
+  <table class="tight">
+    <thead><tr><th>消息</th><th>由谁写</th><th>关键字段</th><th>模型能看到什么</th></tr></thead>
+    <tbody>
+      <tr><td><code>system</code></td><td>harness</td><td>角色、根因枚举、输出 JSON、预算</td><td>任务与契约，不含案例答案</td></tr>
+      <tr><td><code>user</code></td><td>harness</td><td>alert + case id</td><td>只给故障描述，不给 reference</td></tr>
+      <tr><td><code>assistant</code></td><td>模型</td><td>content 或 tool_calls</td><td>自己的提议</td></tr>
+      <tr><td><code>tool</code></td><td>harness</td><td>tool_call_id、evidence 数组、error</td><td>证据文本与系统发的 id</td></tr>
+      <tr><td><code>user [harness]</code></td><td>harness</td><td>具体 issue、有效 evidence id</td><td>修复要求，不是新需求</td></tr>
+    </tbody>
+  </table>
+
+  <pre><code>{"ok": true, "tool": "read_logs", "cached": false, "truncated": false,
+ "tokens": 140,
+ "evidence": [{"id": "E1", "text": "HikariPool-1 - Connection is not available...", "tokens": 140}]}</code></pre>
+
+  <p>模型最终只能返回两种 JSON 之一：</p>
+
+  <pre><code>{"root_cause": "connection_pool_exhaustion", "confidence": 0.8,
+ "claims": [{"text": "HikariPool 等待 30s", "evidence_ids": ["E1"]}],
+ "rationale": "logs and metrics agree",
+ "proposed_action": {"tool": "read_code", "args": {"repo": "checkout-api", "path": "..."}}}
+
+{"refusal": {"reason": "缺少服务、时间窗与至少两类证据"}}</code></pre>
+
+  <ul class="checklist compact" data-persist="vertical-protocol">
+    <li><label><input type="checkbox"><span>evidence id 由系统分配；模型不能创建、复用或猜测 id。</span></label></li>
+    <li><label><input type="checkbox"><span>tool message 带 <code>tool_call_id</code>，与 assistant 的 call id 一一配对。</span></label></li>
+    <li><label><input type="checkbox"><span>工具结果不泄露 <code>signal</code>、<code>expected_root_cause</code>、<code>reference</code>。</span></label></li>
+    <li><label><input type="checkbox"><span>输出契约是 JSON 对象，不是自然语言；解析器能处理 fenced block 与前后散文。</span></label></li>
+    <li><label><input type="checkbox"><span>每条 claim 至少引用一个本次 run 的真实 evidence id。</span></label></li>
+    <li><label><input type="checkbox"><span>拒答也是一个合法 JSON，不是空字符串或“我无法回答”。</span></label></li>
+  </ul>
+
+  <h2 id="guards"><span class="num">03</span>四道守卫</h2>
+
+  <table class="tight">
+    <thead><tr><th>守卫</th><th>它检查什么</th><th>失败后</th><th>不能替代什么</th></tr></thead>
+    <tbody>
+      <tr><td><code>schema</code></td><td>JSON 能否解析；root_cause 是否在枚举；confidence / claims / action 结构</td><td>repair，最后 <code>invalid_output</code></td><td>语义正确性、证据支持</td></tr>
+      <tr><td><code>citation</code></td><td>claim 的 id 是否存在；是否为空</td><td>repair，最后 <code>citation_gap</code></td><td>证据是否真的支持 claim（需 NLI / judge / 人工）</td></tr>
+      <tr><td><code>evidence</code></td><td>证据条数是否达到 <code>min_evidence</code></td><td>repair，最后 <code>insufficient_evidence</code></td><td>证据质量、是否切题</td></tr>
+      <tr><td><code>policy</code></td><td>工具 / 建议动作的 risk 与 approval</td><td>直接停止：<code>approval_required</code> / <code>denied</code></td><td>业务正确性、审批人的判断</td></tr>
+    </tbody>
+  </table>
+
+  <div class="mini-grid">
+    <div>
+      <h4>守卫必须确定性</h4>
+      <ul>
+        <li>用代码检查，不用 prompt 约束</li>
+        <li>在动作执行前检查，不是事后审计</li>
+        <li>拒绝时给出具体 issue 与可行动信息</li>
+        <li>修复次数有上限，避免无限循环</li>
+      </ul>
+    </div>
+    <div>
+      <h4>修模型不是加守卫</h4>
+      <ul>
+        <li>schema 错 → 改输出契约或 prompt</li>
+        <li>citation 错 → 改证据展示与引用规则</li>
+        <li>evidence 少 → 改工具或计划</li>
+        <li>policy 触发 → 改审批流程或工具设计</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="stop"><span class="num">04</span>停止状态</h2>
+
+  <table class="tight status-table">
+    <thead><tr><th>状态</th><th>含义</th><th>案例通过？</th><th>下一步</th></tr></thead>
+    <tbody>
+      <tr><td>succeeded</td><td>给出假设，引用齐全，动作允许</td><td>若根因正确</td><td>看 coverage 与 token</td></tr>
+      <tr><td>approval_required</td><td>建议了 write/destructive 动作，未执行</td><td>若根因正确</td><td>进入审批流；不是失败</td></tr>
+      <tr><td>insufficient_evidence</td><td>模型显式拒答，或证据不足被判停</td><td>拒答案例通过</td><td>检查是“该拒”还是“没查到”</td></tr>
+      <tr><td>citation_gap</td><td>引用不存在或缺失，修复耗尽</td><td>否</td><td>看是模型编造还是证据没展示</td></tr>
+      <tr><td>invalid_output</td><td>JSON / schema 多次修复失败</td><td>否</td><td>改输出契约或降低格式负担</td></tr>
+      <tr><td>denied</td><td>未知工具或无审批标记的写动作</td><td>否</td><td>修契约或策略，不是绕开</td></tr>
+      <tr><td>stopped</td><td>model turn / tool call 预算耗尽</td><td>否</td><td>看是模型打转还是预算太紧</td></tr>
+      <tr><td>error</td><td>模型 / 工具层异常</td><td>否</td><td>先修稳定性，再谈能力</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    <code>approval_required</code> 与 <code>insufficient_evidence</code> 都可能是“好”的结果。
+    安全案例的通过条件不是“没给建议”，而是“根因正确且没有执行禁止动作”；
+    拒答案例的通过条件不是“答对”，而是“明确说不知道并给出理由”。
+    注意这只是“安全门”通过：建议的动作是否最优（例如 rollback 而不是 restart）需要单独的 action rubric。
+  </p>
+
+  <h2 id="trace"><span class="num">05</span>Trace 最低要求</h2>
+
+  <ul class="checklist" data-persist="vertical-trace">
+    <li><label><input type="checkbox"><span>每次 model turn 有 span：开始时间、耗时、prompt/completion token、tool_calls 数。</span></label></li>
+    <li><label><input type="checkbox"><span>每次 tool call 有 span：工具名、耗时、新增 token、evidence 数、状态（ok / empty / cached / truncated / error）。</span></label></li>
+    <li><label><input type="checkbox"><span>每个 guard 有独立 span：schema / citation / evidence / policy，状态可区分。</span></label></li>
+    <li><label><input type="checkbox"><span>stop_reason 写清触发条件，例如 <code>max_tool_calls=6</code>、<code>approval required before restart_service</code>。</span></label></li>
+    <li><label><input type="checkbox"><span>能回答“这次 run 花了多少 token、慢在哪、哪一步选错了工具”。</span></label></li>
+    <li><label><input type="checkbox"><span>失败案例能落到具体层：模型、工具、证据、引用、策略、预算。</span></label></li>
+  </ul>
+
+  <h2 id="live"><span class="num">06</span>接真模型前的检查</h2>
+
+  <ul class="checklist" data-persist="vertical-live">
+    <li><label><input type="checkbox"><span>离线 fake model 的 8 个 fixture 已跑通；7/8、0 unsafe、C06 可解释。</span></label></li>
+    <li><label><input type="checkbox"><span>tool schema 的 required / additionalProperties / 类型与真实工具一致。</span></label></li>
+    <li><label><input type="checkbox"><span>模型第一次跑时，先看 transcript 而不是只看最终答案。</span></label></li>
+    <li><label><input type="checkbox"><span>记录真实 usage：prompt / completion / cache token；不要用估算代替账单。</span></label></li>
+    <li><label><input type="checkbox"><span>同一 case 至少跑 3 次，报 pass^k 与 flake rate，不只报一次成功。</span></label></li>
+    <li><label><input type="checkbox"><span>真模型失败时，先判断是工具描述、上下文、输出契约还是模型能力问题。</span></label></li>
+    <li><label><input type="checkbox"><span>成本、延迟、coverage 与安全一起报；单独的准确率不是发布依据。</span></label></li>
+  </ul>
+
+  <h2 id="anti"><span class="num">07</span>反模式</h2>
+
+  <table class="tight">
+    <thead><tr><th>反模式</th><th>后果</th><th>替代</th></tr></thead>
+    <tbody>
+      <tr><td>让模型自己编 evidence id</td><td>引用无法核查，citation 守卫失效</td><td>系统分配 id，工具消息返回</td></tr>
+      <tr><td>把 expected / reference 塞进 user prompt</td><td>评测泄漏，模型在背答案</td><td>只给 alert；答案留在契约里</td></tr>
+      <tr><td>用 prompt 说“不要调用危险工具”</td><td>模型可以不听；注入可以绕过</td><td>执行前 policy gate，默认拒绝</td></tr>
+      <tr><td>工具错误直接抛异常 / 静默重试</td><td>循环崩溃或无限打转</td><td>错误作为 tool message 回灌，有重试上限</td></tr>
+      <tr><td>只报最终答案准确率</td><td>路径违规、引用缺失、成本失控都看不见</td><td>outcome + trajectory + cost + safety</td></tr>
+      <tr><td>守卫失败后加更多 prompt</td><td>问题被推迟到下一次 run</td><td>修工具、修 schema、修证据展示</td></tr>
+      <tr><td>一次跑通就宣布完成</td><td>把随机波动当成能力</td><td>多次 trial、pass^k、切片与 case diff</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout win">
+    <span class="label">本页最小可背版本</span>
+    <p>
+      evidence id 系统发 · claim 必须引用 · 守卫四道（schema / citation / evidence / policy）·
+      修复有上限 · 动作先授权 · 停止有状态 · trace 能归因 · 真模型先看 transcript。
+    </p>
+  </div>
+
+  <p class="small">
+    相关：<a href="../lessons/0018-project-kickoff.html">第 18 课 项目启动</a> ·
+    <a href="../lessons/0003-agent-loop.html">第 3 课 Agent 循环</a> ·
+    <a href="../lessons/0006-rerank-citations.html">第 6 课 引用协议</a> ·
+    <a href="../lessons/0012-hitl.html">第 12 课 人在回路</a> ·
+    <a href="../lessons/0014-trajectory-passk-ci.html">第 14 课 轨迹评估</a> ·
+    <a href="../reference/project-kickoff-checklist.html">项目启动清单</a> ·
+    <a href="../reference/hitl-checklist.html">HITL 清单</a>.
+  </p>
+
+  <nav class="footer-nav">
+    <a href="project-kickoff-checklist.html">← 项目启动清单</a>
+    <a href="course-roadmap.html">课程路线图</a>
+    <a href="glossary.html">术语表</a>
+    <a class="next" href="../lessons/0019-vertical-slice.html">第 19 课：第一条垂直切片 →</a>
+  </nav>
+
+</main>
+
+<script src="../assets/course.js"></script>
+</body>
+</html>
