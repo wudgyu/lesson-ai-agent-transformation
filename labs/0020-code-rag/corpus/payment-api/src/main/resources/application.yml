@@ -1,0 +1,20 @@
+server:
+  port: 8081
+  shutdown: graceful
+
+spring:
+  application:
+    name: payment-api
+  datasource:
+    url: jdbc:mysql://staging-db.internal:3306/payment
+    username: payment
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 5000
+
+payment:
+  upstream:
+    url: http://payment-gateway.internal
+    timeout-ms: 30000
+    retry-attempts: 3

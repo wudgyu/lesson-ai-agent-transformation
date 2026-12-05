@@ -1,0 +1,28 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: checkout-api
+  datasource:
+    url: jdbc:mysql://prod-db.internal:3306/checkout
+    username: checkout
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  redis:
+    host: redis.internal
+    port: 6379
+    timeout: 2000ms
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      inventory:
+        sliding-window-size: 20
+        failure-rate-threshold: 50

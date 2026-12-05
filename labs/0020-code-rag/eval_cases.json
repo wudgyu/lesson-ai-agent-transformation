@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "description": "Retrieval-only evaluation set for the RepoMedic code corpus. Relevance is defined by a file plus distinctive text, so fixed windows and structural chunks are judged on the same evidence.",
+  "cases": [
+    {
+      "id": "Q01",
+      "slice": "stack_trace",
+      "query": "Trace: at com.example.product.ProductService.enrich(ProductService.java:28). List page p99 180ms -> 2.4s, one request logged 500 SELECT * FROM sku WHERE id=?. Which method causes the repeated queries?",
+      "expected": [
+        {"path": "product-service/src/main/java/com/example/product/ProductService.java", "contains": ["enrich", "skuRepository.findById"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q02",
+      "slice": "symptom",
+      "query": "checkout-api P1: 90% 5xx since 10:00. HikariPool-1 connection is not available, request timed out after 30000ms; active_connections=10/10. Which datasource setting in application.yml explains the connection cap?",
+      "expected": [
+        {"path": "checkout-api/src/main/resources/application.yml", "contains": ["maximum-pool-size: 10", "connection-timeout: 30000"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q03",
+      "slice": "stack_trace",
+      "query": "order-api throws NoSuchMethodError: com.example.inventory.InventoryClient.reserve(Ljava/lang/String;)V after deploy. Which pom.xml dependencies put two inventory-client versions on the classpath?",
+      "expected": [
+        {"path": "order-api/pom.xml", "contains": ["inventory-client", "1.8.0"]},
+        {"path": "order-api/pom.xml", "contains": ["inventory-client", "2.1.0"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q04",
+      "slice": "config",
+      "query": "payment-api connects to staging-db.internal after a deploy. The prod config-center value was overwritten. Which datasource URL is active?",
+      "expected": [
+        {"path": "payment-api/src/main/resources/application.yml", "contains": ["staging-db.internal", "url:"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q05",
+      "slice": "symptom",
+      "query": "report-api rejects work at peak: RejectedExecutionException from reportExecutor, active=20/20, queue=200/200. Which class configures the executor?",
+      "expected": [
+        {"path": "report-api/src/main/java/com/example/report/ReportExecutorConfig.java", "contains": ["setQueueCapacity(200)", "RejectedExecutionHandler"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q06",
+      "slice": "symptom",
+      "query": "homepage cache miss burst: 18,000 misses in 3s, Redis QPS x20 at the fixed 300s TTL. Where is the cache rebuilt without single-flight?",
+      "expected": [
+        {"path": "homepage/src/main/java/com/example/homepage/HomepageCacheService.java", "contains": ["loadHomepage", "single-flight"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q07",
+      "slice": "symptom",
+      "query": "inventory-api stock lookup runs one SELECT per SKU for a 500-SKU order. Where is the repository called in a loop?",
+      "expected": [
+        {"path": "inventory-api/src/main/java/com/example/inventory/InventoryService.java", "contains": ["stockLevels", "repository::findBySku"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q08",
+      "slice": "symptom",
+      "query": "batch-worker OOM every 6 hours; Full GC leaves old generation at 92%; heap dump shows the ConcurrentHashMap keeps growing. Which class holds the never-evicted map?",
+      "expected": [
+        {"path": "batch-worker/src/main/java/com/example/batch/ReportLoader.java", "contains": ["ConcurrentHashMap<String, byte[]>", "never evicted"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q09",
+      "slice": "symptom",
+      "query": "search-api p99 300ms -> 4s; ranking service p99=3.8s, circuit breaker half-open. Which client calls ranking with a 5s timeout and no fallback?",
+      "expected": [
+        {"path": "search-api/src/main/java/com/example/search/RankingClient.java", "contains": ["5s timeout", "fallback"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q10",
+      "slice": "docs",
+      "query": "On-call asks how to verify connection pool exhaustion before restarting checkout-api. Which runbook section lists active_connections and maximum-pool-size checks?",
+      "expected": [
+        {"path": "docs/runbooks/connection-pool.md", "contains": ["active_connections", "maximum-pool-size"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q11",
+      "slice": "config",
+      "query": "Where is maximumPoolSize configured for checkout-api's Hikari datasource?",
+      "expected": [
+        {"path": "checkout-api/src/main/java/com/example/checkout/DataSourceConfig.java", "contains": ["setMaximumPoolSize(10)", "HikariConfig"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q13",
+      "slice": "hard_symptom",
+      "query": "checkout-api HikariPool-1 timeout after 30000ms, active_connections=10/10. Where is the pool cap set?",
+      "expected": [
+        {"path": "checkout-api/src/main/resources/application.yml", "contains": ["maximum-pool-size: 10", "connection-timeout: 30000"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q14",
+      "slice": "hard_dependency",
+      "query": "order-api throws NoSuchMethodError for InventoryClient.reserve after deploy. Which two inventory-client versions are on the classpath?",
+      "expected": [
+        {"path": "order-api/pom.xml", "contains": ["inventory-client", "1.8.0"]},
+        {"path": "order-api/pom.xml", "contains": ["inventory-client", "2.1.0"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q15",
+      "slice": "hard_config",
+      "query": "Which bean sets the Hikari maximum pool size to 10?",
+      "expected": [
+        {"path": "checkout-api/src/main/java/com/example/checkout/DataSourceConfig.java", "contains": ["setMaximumPoolSize(10)", "HikariConfig"]}
+      ],
+      "no_answer": false
+    },
+    {
+      "id": "Q12",
+      "slice": "negative",
+      "query": "Kafka consumer lag is 12 minutes for the billing topic; no local logs. Which code consumes Kafka records?",
+      "expected": [],
+      "no_answer": true
+    }
+  ]
+}

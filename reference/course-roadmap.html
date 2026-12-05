@@ -295,6 +295,7 @@
         <tr><td>D19</td><td><a href="../lessons/0017-serving.html">Serving：FastAPI、异步、流式、重试、限流</a></td><td>讲 + lab</td><td>可部署的 API 服务</td></tr>
         <tr><td>D20</td><td><a href="../lessons/0018-project-kickoff.html">项目启动：契约、ADR、评测集</a></td><td>设计</td><td>项目契约 + 20 例评测集 + ADR</td></tr>
         <tr><td>D21</td><td><a href="../lessons/0019-vertical-slice.html">第一条垂直切片：模型接管计划，系统保留否决权</a></td><td>讲 + lab</td><td>可运行切片 + 消息轨迹 + 7/8 报告</td></tr>
+        <tr><td>D22</td><td><a href="../lessons/0020-code-rag.html">代码 RAG：结构分块、identifier-aware 检索、行号引用</a></td><td>讲 + lab</td><td>检索评测报告 + search_code 契约</td></tr>
       </tbody>
     </table>
 
@@ -305,9 +306,10 @@
       <li>识别并防御 prompt injection、工具越权、数据泄露三类主要风险。</li>
       <li>把一个项目写成可执行契约：20 例评测集、工具风险、ADR、里程碑 gate，并用 walking skeleton 打通端到端。</li>
       <li>把脚本策略换成模型驱动的循环，用 evidence ledger、四道守卫与停止状态让失败可归因。</li>
+      <li>为代码/配置/文档建立结构分块与 identifier-aware 检索，用 Recall@k、MRR 与上下文成本证明它有效。</li>
     </ul>
 
-    <div class="deliverable"><strong>交付物：</strong>生产骨架（API + tracing + eval CI）+ 项目契约（20 例评测集）+ ADR + 第一条垂直切片（含消息轨迹与 7/8 评测报告）。</div>
+    <div class="deliverable"><strong>交付物：</strong>生产骨架（API + tracing + eval CI）+ 项目契约（20 例评测集）+ ADR + 第一条垂直切片（含消息轨迹与 7/8 评测报告）+ 代码 RAG 检索报告。</div>
   </section>
 
   <section class="week-card">
@@ -322,7 +324,7 @@
     <table>
       <thead><tr><th>Day</th><th>主题</th><th>形式</th><th>产出</th></tr></thead>
       <tbody>
-        <tr><td>D22–24</td><td>实现：RAG、工具、记忆、HITL、tracing、最小 UI</td><td>做</td><td>可用的端到端版本</td></tr>
+        <tr><td>D23–24</td><td>实现：RAG、工具、记忆、HITL、tracing、最小 UI</td><td>做</td><td>可用的端到端版本</td></tr>
         <tr><td>D25</td><td>评测与加固：40 例回归、失败分析、修 top 5</td><td>做</td><td>评测报告 v1</td></tr>
         <tr><td>D26</td><td>部署与演示：容器化、部署、10 分钟 demo 脚本</td><td>做</td><td>线上 demo</td></tr>
         <tr><td>D27</td><td>写作与复盘：架构文档、README、反思</td><td>写</td><td>作品集材料</td></tr>
@@ -482,6 +484,8 @@
     &nbsp;·&nbsp;
     <a href="../lessons/0019-vertical-slice.html"><strong>→ 第 19 课：第一条垂直切片</strong></a>
     &nbsp;·&nbsp;
+    <a href="../lessons/0020-code-rag.html"><strong>→ 第 20 课：代码 RAG</strong></a>
+    &nbsp;·&nbsp;
     <a href="glossary.html">术语表</a>
     &nbsp;·&nbsp;
     <a href="tool-design-checklist.html">工具设计清单</a>
@@ -517,6 +521,8 @@
     <a href="serving-checklist.html">服务化、流式与可靠性清单</a>
     &nbsp;·&nbsp;
     <a href="vertical-slice-checklist.html">垂直切片与 Agent 循环清单</a>
+    &nbsp;·&nbsp;
+    <a href="code-rag-checklist.html">代码 RAG 检索清单</a>
     &nbsp;·&nbsp;
     <a href="../labs/0001-llm-client/">Lab 1</a>
     &nbsp;·&nbsp;
@@ -555,6 +561,8 @@
     <a href="../labs/0018-project-kickoff/">Lab 18</a>
     &nbsp;·&nbsp;
     <a href="../labs/0019-vertical-slice/">Lab 19</a>
+    &nbsp;·&nbsp;
+    <a href="../labs/0020-code-rag/">Lab 20</a>
   </p>
 
   <div class="source-card">
@@ -571,7 +579,7 @@
   <nav class="footer-nav">
     <a href="../MISSION.md">← 任务说明</a>
     <a href="glossary.html">术语表</a>
-    <a class="next" href="../lessons/0019-vertical-slice.html">第 19 课：第一条垂直切片 →</a>
+    <a class="next" href="../lessons/0020-code-rag.html">第 20 课：代码 RAG →</a>
   </nav>
 
 </main>

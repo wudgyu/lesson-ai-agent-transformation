@@ -107,14 +107,22 @@
   RAG 的 7 类失败点：missing content、missed top ranked、not in context、not extracted、wrong format、incorrect specificity、incomplete。
 - [Ragas — Faithfulness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/)
   claim 级有据性：被 retrieved context 支持的 claim / 总 claim。答案级评测的起点。
-- [Anthropic — Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval)
+- [Anthropic — Contextual Retrieval](https://www.anthropic.com/research/contextual-retrieval)
   **第 5 课精读**。给 chunk 补 50–100 token 情境说明，再做 contextual embeddings + contextual BM25；报告 top-20 失败率 −35% / −49% / −67%（加 rerank）。含成本与 prompt caching 细节。
+- [cAST — Enhancing Code RAG with Structural Chunking via AST (arXiv:2506.15655)](https://arxiv.org/abs/2506.15655)
+  **第 20 课精读**。按行切会切断函数；用 AST 递归切分过大节点、合并兄弟节点，RepoEval Recall@5 +4.3、SWE-bench Pass@1 +2.67。结构分块的主要一手依据。
+- [Practical Code RAG at Scale (arXiv:2510.20609)](https://arxiv.org/abs/2510.20609)
+  第 20 课对照阅读。在 Long Code Arena 上，按行切分在不同预算下与语法感知切分打平；32–64 行适合小预算，16k token 时整文件有竞争力；PL→PL 上 BM25 + word splitting 的质量/延迟最好，dense 在 NL→PL 更强但慢约 100 倍。
+- [CoIR — A Comprehensive Benchmark for Code Information Retrieval Models (arXiv:2407.02883)](https://arxiv.org/abs/2407.02883)
+  代码检索 benchmark：10 个数据集、8 类任务、7 个领域、14 种语言，NDCG@10；即使 SOTA 也有明显短板，没有单一模型通吃。第 20 课“必须分切片评测”的依据。
 - [Pinecone — Chunking Strategies](https://www.pinecone.io/learn/chunking-strategies/)
-  chunk 大小、重叠、fixed / recursive / structure-aware / semantic 切分的取舍。第 5 课 lab 的默认值来源。
+  chunk 大小、重叠、fixed / recursive / structure-aware / semantic 切分的取舍。第 5 课 lab 的默认值来源；第 20 课的结构分块对照。
 - [Lewis et al. — Retrieval-Augmented Generation (arXiv:2005.11401)](https://arxiv.org/abs/2005.11401)
   RAG 原始论文：参数化记忆 + 非参数化记忆。读摘要与第 1–2 节即可。
 - [Weaviate — Hybrid Search](https://docs.weaviate.io/weaviate/search/hybrid)
   BM25 + 向量融合的工程实现，`alpha` 权重与 ranked fusion。第 5 课 hybrid 检索的对照。
+- [Elasticsearch — BM25 similarity](https://www.elastic.co/guide/en/elasticsearch/reference/current/index-modules-similarity.html)
+  BM25 的字段级参数（k1 / b）与工程实现；第 20 课字段加权 BM25 的参照。
 - [Ragas — Available Metrics](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/)
   context recall / context precision / faithfulness 等 RAG 评测指标。第 3 周评测扩展的基础。
 - [MTEB Leaderboard](https://huggingface.co/spaces/mteb/leaderboard)
@@ -412,4 +420,5 @@
 - 缺少**持续维护的中文 Agent 工程化课程**：HF 课程有中文翻译，但案例与部署环境偏英文生态。
 - 缺少**面向 Java 后端转型者**的 Python 工程实践材料：本课程的 labs 会补这一块。
 - 生产级 **Agent 评测** 的中文资料稀缺：建议直接读 LangSmith / DeepEval 文档与 2026 年论文。
+- **代码 RAG / 代码检索** 的系统性中文材料稀缺：第 20 课用 cAST、CoIR 与 Practical Code RAG 三篇英文一手资料 + lab 补足；真实仓库上的结论仍要自己测。
 - 本地线下社区未知：若你所在城市有 AI Engineer / LLM 应用 meetup，第 3 周后再补入。

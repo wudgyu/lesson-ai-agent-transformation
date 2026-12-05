@@ -117,8 +117,13 @@
       <thead><tr><th>术语</th><th>定义</th><th>出现</th></tr></thead>
       <tbody>
         <tr id="term-rag"><td>RAG</td><td>Retrieval-Augmented Generation：先检索外部资料，再把相关资料放进上下文让模型回答。解决“模型不知道你的私有数据”。</td><td>W1 L5</td></tr>
+        <tr id="term-code-rag"><td>代码 RAG<span class="en">code RAG</span></td><td>面向代码、配置与 runbook 的 RAG：结构分块、identifier-aware 检索、行号引用与独立的检索评测。代码的精确标识符与结构使它不能直接套用文档 RAG。</td><td>W4 L20</td></tr>
         <tr id="term-embedding"><td>Embedding</td><td>把文本映射成向量，使语义相近的文本在向量空间里距离更近。用于语义检索、聚类、去重。</td><td>W1 L5</td></tr>
         <tr id="term-chunking"><td>分块<span class="en">chunking</span></td><td>把长文档切成适合检索与放入上下文的小块。块大小、重叠、按结构切分都会影响召回质量。</td><td>W1 L5</td></tr>
+        <tr id="term-structural-chunking"><td>结构分块<span class="en">structural chunking</span></td><td>按代码/配置的语法结构切分，而不是按固定行窗口：方法、类、YAML key path、Markdown 标题、dependency block。它保留语义边界与可引用的行号范围。</td><td>W4 L20</td></tr>
+        <tr id="term-identifier-splitting"><td>标识符拆分<span class="en">identifier splitting</span></td><td>把 CamelCase / snake_case / 缩写拆成词项，同时保留完整标识符。让 <code>maximumPoolSize</code>、<code>maximum-pool-size</code> 与 <code>setMaximumPoolSize</code> 共享 <code>maximum</code>/<code>pool</code>/<code>size</code> 信号。</td><td>W4 L20</td></tr>
+        <tr id="term-retrieve-then-read"><td>先检索后读取<span class="en">retrieve-then-read</span></td><td>先用小粒度 chunk 精确检索，命中后再把父级/类 header 等上下文展开给模型。兼顾检索精度与生成所需上下文，类似 parent-child 检索。</td><td>W4 L20</td></tr>
+        <tr id="term-line-citation"><td>行号引用<span class="en">line citation</span></td><td>把结论绑定到 path + start_line + end_line + quote 的引用。校验通过只证明位置存在与 quote 在 span 内，不证明代码支持结论。</td><td>W4 L20</td></tr>
         <tr id="term-hybrid-search"><td>混合检索<span class="en">hybrid search</span></td><td>同时用关键词检索（BM25）与向量检索，再融合排序。对代码、专有名词、精确匹配尤其重要。</td><td>W1 L5</td></tr>
         <tr id="term-bm25"><td>BM25</td><td>基于 TF-IDF 的关键词排序函数：罕见词权重高，词频收益会饱和，长文档会被惩罚。精确错误码、类名、配置键的主场。</td><td>W1 L5</td></tr>
         <tr id="term-dense-retrieval"><td>稠密检索<span class="en">dense retrieval</span></td><td>用 embedding 向量做相似度检索，擅长同义改写与语义匹配；对精确标识符与否定不敏感。</td><td>W1 L5</td></tr>
@@ -336,11 +341,14 @@
     <a href="../lessons/0016-security-permissions.html">第 16 课：安全与权限</a>
     <a href="../lessons/0017-serving.html">第 17 课：服务化</a>
     <a href="../lessons/0018-project-kickoff.html">第 18 课：项目启动</a>
+    <a href="../lessons/0019-vertical-slice.html">第 19 课：垂直切片</a>
+    <a href="../lessons/0020-code-rag.html">第 20 课：代码 RAG</a>
     <a href="eval-checklist.html">评测设计清单</a>
     <a href="observability-checklist.html">可观测性与成本清单</a>
     <a href="security-checklist.html">安全与权限清单</a>
     <a href="project-kickoff-checklist.html">项目启动与验收契约清单</a>
-    <a class="next" href="project-kickoff-checklist.html">项目启动清单 →</a>
+    <a href="code-rag-checklist.html">代码 RAG 检索清单</a>
+    <a class="next" href="code-rag-checklist.html">代码 RAG 清单 →</a>
   </nav>
 
 </main>

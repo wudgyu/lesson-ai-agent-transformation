@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码 RAG 检索清单 · AI Agent 转型课</title>
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .mini-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.2rem 0 1.6rem;
+  }
+  .mini-grid > div {
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.85rem 1rem 0.6rem;
+    background: color-mix(in srgb, var(--rule) 10%, transparent);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    line-height: 1.55;
+  }
+  .mini-grid h4 {
+    margin: 0 0 0.4rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .mini-grid ul { margin: 0; padding-left: 1.1rem; }
+  .mini-grid li { margin: 0.2rem 0; }
+  @media (max-width: 700px) { .mini-grid { grid-template-columns: 1fr; } }
+  .tight td, .tight th { padding: 0.38rem 0.5rem 0.38rem 0; }
+  .tight { font-size: 0.82rem; }
+  .checklist.compact label { font-size: 0.86rem; }
+  .flow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.7;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.9rem 1rem;
+    background: color-mix(in srgb, var(--rule) 8%, transparent);
+    overflow-x: auto;
+    white-space: pre;
+    margin: 1.2rem 0 1.5rem;
+  }
+  .metric {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.7rem;
+    margin: 1.2rem 0 1.5rem;
+  }
+  .metric > div {
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
+    border-radius: 0 0 4px 4px;
+    padding: 0.6rem 0.75rem;
+    background: color-mix(in srgb, var(--rule) 10%, transparent);
+    font-family: var(--sans);
+  }
+  .metric .v {
+    font-family: var(--mono);
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .metric .k { font-size: 0.7rem; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="progress-bar" aria-hidden="true"></div>
+
+<main class="lesson">
+
+  <div class="course-kicker">AI Agent 转型课 · 参考</div>
+  <h1>代码 RAG 检索清单</h1>
+  <p class="subtitle">分块、分词、排序、证据、评测。打印出来，贴在检索层旁边。</p>
+  <div class="meta">
+    <span>Reference</span>
+    <span>配套第 20 课</span>
+    <span>77 chunks · 15 cases · 72 tests</span>
+    <span>2026-12-05</span>
+  </div>
+
+  <p class="lede">
+    代码检索不是“把仓库塞进 prompt”。它是一条可评测的管线：
+    结构分块 → identifier-aware 索引 → 候选召回 → 重排 → 父级展开 →
+    行号证据 → 引用校验 → 检索评测。每一层都能单独失败，也能单独度量。
+  </p>
+
+  <div class="callout accent">
+    <span class="label">一句话原则</span>
+    <p>
+      检索层负责“找到正确的行”，生成层负责“解释这些行”。把两者混在一起，
+      你会在答案错时不知道是没找到、没引用，还是读错了。
+    </p>
+  </div>
+
+  <h2 id="pipeline"><span class="num">01</span>管线的最小骨架</h2>
+
+  <div class="flow">1. chunk       方法/类、YAML key path、Markdown 节、pom block；行号 1-based
+2. index       字段加权 BM25：symbol ×4 · path ×2 · context ×1.5 · body ×1
+3. retrieve    query → 候选 top-N；保留 BM25 分与命中 field
+4. rerank      栈帧类/方法/文件/行号、identifier、file hint、kind hint、term coverage
+5. dedupe      同文件最多 N 条；span 重叠的 chunk 只留更具体的一条
+6. read        方法 chunk 带上类 header / package / imports；不切语句
+7. evidence    系统发 id（E1, E2…）；path + symbol + start_line + end_line + text + context
+8. cite        校验 id / path / span / quote；明确不证明“支持结论”
+9. evaluate    Recall@k · MRR · nDCG · context tokens · negative FP · 切片与 ablation</div>
+
+  <h2 id="chunk"><span class="num">02</span>分块规则</h2>
+
+  <div class="mini-grid">
+    <div>
+      <h4>Java</h4>
+      <ul>
+        <li>一个方法一个 chunk；不切在语句中间</li>
+        <li>类声明 + 字段作为方法 chunk 的 context</li>
+        <li>注解/Javadoc 跟方法一起，不留给上一个 chunk</li>
+        <li>记录 package / class / method / 行号 / 是否 static</li>
+        <li>生产用 tree-sitter / JavaParser；不要用正则当最终方案</li>
+      </ul>
+    </div>
+    <div>
+      <h4>配置、文档、pom</h4>
+      <ul>
+        <li>YAML 按 key path 切，保留缩进层级与完整 key</li>
+        <li>Markdown 每个标题只拥有自己的正文，不吞子节</li>
+        <li>pom 按 dependency block 切，记录 artifact + version</li>
+        <li>所有 chunk 有 path + 1-based 起止行 + 稳定 id</li>
+        <li>大文件也别退回“固定 40 行”；至少按结构降级</li>
+      </ul>
+    </div>
+  </div>
+
+  <ul class="checklist compact" data-persist="code-rag-chunk">
+    <li><label><input type="checkbox"><span>方法/函数没有被从中间切开；chunk 的起止行可以直接引用。</span></label></li>
+    <li><label><input type="checkbox"><span>方法 chunk 带类 header（package、imports、字段），但引用只算方法本身的行。</span></label></li>
+    <li><label><input type="checkbox"><span>YAML 的 symbol 是完整 key path，不只是文件名。</span></label></li>
+    <li><label><input type="checkbox"><span>Markdown 的 H1 不会吞掉所有 H2；每个 section 只拥有自己的正文。</span></label></li>
+    <li><label><input type="checkbox"><span>chunk id 稳定、可重建；同一仓库重跑索引不会随机换 id。</span></label></li>
+    <li><label><input type="checkbox"><span>生产环境有真实 parser 或至少语言感知的 fallback，并有“不切方法”的测试。</span></label></li>
+  </ul>
+
+  <h2 id="token"><span class="num">03</span>分词与查询理解</h2>
+
+  <table class="tight">
+    <thead><tr><th>信号</th><th>处理</th><th>为什么</th></tr></thead>
+    <tbody>
+      <tr><td><code>maximumPoolSize</code></td><td>拆成 maximum / pool / size，同时保留完整小写形式</td><td>代码里可能写成 <code>maximum-pool-size</code> 或 <code>setMaximumPoolSize</code></td></tr>
+      <tr><td><code>HTTPResponse</code></td><td>缩写边界拆成 http / response</td><td>全大写缩写不能只按大小写切换拆</td></tr>
+      <tr><td><code>at com.x.Foo.bar(Foo.java:28)</code></td><td>解析 class / method / file / line</td><td>栈帧是代码检索里最强的查询之一</td></tr>
+      <tr><td><code>application.yml</code></td><td>作为 file hint，必要时过滤到该文件</td><td>显式文件名是用户给出的强约束</td></tr>
+      <tr><td><code>HikariPool timeout</code></td><td>轻量症状 → 代码词扩展（pool / connection / datasource）</td><td>告警词与实现词经常不重叠；扩展要少而可解释</td></tr>
+      <tr><td>否定、时间、数字</td><td>保留数字；否定交给生成层或规则，不指望 BM25</td><td>BM25 不懂 “not” 的作用域</td></tr>
+    </tbody>
+  </table>
+
+  <pre><code>tf(term, chunk) = 4·tf_symbol + 2·tf_path + 1.5·tf_context + 1·tf_body
+score = Σ idf(term) · tf·(k1+1) / (tf + k1·(1−b+b·len/avg_len))
+k1 = 1.2, b = 0.75</code></pre>
+
+  <p class="small">
+    字段权重的数字不是真理，是起点。每次改动都要用同一批 golden set 对比；
+    不要凭“感觉更相关”调权重。
+  </p>
+
+  <h2 id="rank"><span class="num">04</span>排序与过滤</h2>
+
+  <div class="mini-grid">
+    <div>
+      <h4>可以加的确定性信号</h4>
+      <ul>
+        <li>栈帧 class / method / file / line 命中</li>
+        <li>查询里的 CamelCase identifier 命中 symbol 或 text</li>
+        <li>查询里的文件名命中 path basename</li>
+        <li>“配置 / 依赖 / runbook / Java”的 kind hint</li>
+        <li>query term coverage，用作 no-answer 的辅助</li>
+      </ul>
+    </div>
+    <div>
+      <h4>必须做的工程约束</h4>
+      <ul>
+        <li>同文件最多 N 条，避免一个文件刷满 top-k</li>
+        <li>span 重叠的 chunk 只留更具体的一条</li>
+        <li>token budget 是硬约束；超预算时宁少一条，不切方法</li>
+        <li>no-answer gate：证据不足返回空，不返回“最不差”的代码</li>
+        <li>把 reasons / diagnostics 写进结果，失败能归因</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="evidence"><span class="num">05</span>证据与引用</h2>
+
+  <table class="tight">
+    <thead><tr><th>字段</th><th>谁生成</th><th>规则</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td>系统</td><td>本次 run 内单调分配；模型不能创建、复用或猜测</td></tr>
+      <tr><td><code>path</code></td><td>索引</td><td>仓库相对路径；引用时必须完全一致</td></tr>
+      <tr><td><code>symbol</code></td><td>分块器</td><td>Class.method / key path / heading；便于人读与重排</td></tr>
+      <tr><td><code>start_line / end_line</code></td><td>分块器</td><td>1-based、闭区间；引用 span 必须落在 evidence span 内</td></tr>
+      <tr><td><code>text</code></td><td>索引</td><td>只放可引用的源码/配置行；不要混入无关文件</td></tr>
+      <tr><td><code>context</code></td><td>分块器</td><td>类 header / package / imports；帮助模型理解，不参与引用行号</td></tr>
+      <tr><td><code>quote</code></td><td>模型</td><td>必须是 span 内的子串；校验通过只证明位置存在，不证明支持结论</td></tr>
+    </tbody>
+  </table>
+
+  <ul class="checklist compact" data-persist="code-rag-evidence">
+    <li><label><input type="checkbox"><span>evidence id 由系统分配并随工具结果返回，模型只引用。</span></label></li>
+    <li><label><input type="checkbox"><span>每条 citation 绑定 path + start_line + end_line + quote，四者缺一不可。</span></label></li>
+    <li><label><input type="checkbox"><span>citation checker 能区分 unknown_evidence / path_mismatch / span_out_of_bounds / quote_not_found。</span></label></li>
+    <li><label><input type="checkbox"><span>报告里明确写“span verified ≠ semantic support”，支持性另用 judge / NLI / 人工。</span></label></li>
+    <li><label><input type="checkbox"><span>证据不足时返回空 evidence + no_answer，而不是 top-1 硬塞。</span></label></li>
+    <li><label><input type="checkbox"><span>证据包有 token 预算；超预算时优先保留完整的、score 最高的方法。</span></label></li>
+  </ul>
+
+  <h2 id="eval"><span class="num">06</span>检索评测</h2>
+
+  <div class="metric">
+    <div><div class="v">Recall@k</div><div class="k">期望证据有多少出现在 top-k；下限指标</div></div>
+    <div><div class="v">MRR</div><div class="k">第一条相关结果排名的倒数；看 top-1</div></div>
+    <div><div class="v">nDCG@k</div><div class="k">考虑名次与多相关证据的排序质量</div></div>
+    <div><div class="v">ctx tokens</div><div class="k">每次查询放进上下文的 token；成本与噪声</div></div>
+    <div><div class="v">neg FP</div><div class="k">无关查询是否仍返回证据；拒答能力</div></div>
+  </div>
+
+  <ul class="checklist compact" data-persist="code-rag-eval">
+    <li><label><input type="checkbox"><span>golden set 的 relevance 定义在“文件 + 行/文本”上，不绑定某一种 chunk 形状。</span></label></li>
+    <li><label><input type="checkbox"><span>数据集有 capability、hard、negative 切片；不只有“能找到”的简单查询。</span></label></li>
+    <li><label><input type="checkbox"><span>同时报 Recall@k、MRR、nDCG、context tokens 与 negative FP，不只报一个总分。</span></label></li>
+    <li><label><input type="checkbox"><span>每次调参都跑 ablation：去掉 identifier split / rerank / file filter / kind hint 看 delta。</span></label></li>
+    <li><label><input type="checkbox"><span>报告同时列 Failures（recall 没到）与 Top-1 misses（recall 到了但第一条错）。</span></label></li>
+    <li><label><input type="checkbox"><span>知道 15 个 case 是种子集；eval saturation 时加难度，不是宣布完成。</span></label></li>
+  </ul>
+
+  <h2 id="anti"><span class="num">07</span>反模式</h2>
+
+  <table class="tight">
+    <thead><tr><th>反模式</th><th>后果</th><th>替代</th></tr></thead>
+    <tbody>
+      <tr><td>固定 40 行窗口</td><td>切断方法；引用指向半段代码；上下文成本高</td><td>方法/类/配置 key 结构分块；固定窗口只做 baseline</td></tr>
+      <tr><td>按空白分词</td><td><code>maximumPoolSize</code> 与 <code>maximum-pool-size</code> 永远不匹配</td><td>拆 CamelCase / 缩写 / snake_case，并保留完整标识符</td></tr>
+      <tr><td>只返回 top-k，不做 no-answer</td><td>无关查询也“有证据”；negative FP 高</td><td>coverage / 校准阈值；返回空 evidence</td></tr>
+      <tr><td>只报 Recall@k</td><td>“返回整个仓库”也能刷高；上下文成本与 top-1 被掩盖</td><td>Recall + MRR + nDCG + tokens + negative FP</td></tr>
+      <tr><td>把引用校验当支持性判断</td><td>引用真实但无关的代码，结论仍然错</td><td>span check + NLI/judge/人工分层</td></tr>
+      <tr><td>用同一批 case 调参又验收</td><td>过拟合；上线后掉分</td><td>调参集 / holdout 集分开；报告失败切片</td></tr>
+      <tr><td>把注释当实现</td><td>检索到“计划的代码”，不是真实行为</td><td>chunk 标记注释/字符串；评测里加反例</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout win">
+    <span class="label">本页最小可背版本</span>
+    <p>
+      结构分块不切方法 · identifier 拆分 · 字段加权 BM25 · 栈帧/文件/kind rerank ·
+      同文件去重 · 父级 context · 系统发 id · 行号引用 · 四类 citation issue ·
+      Recall + MRR + nDCG + tokens + negative FP · ablation 找归因 · 种子集不是 benchmark。
+    </p>
+  </div>
+
+  <p class="small">
+    相关：<a href="../lessons/0020-code-rag.html">第 20 课 代码 RAG</a> ·
+    <a href="../lessons/0005-rag-retrieval.html">第 5 课 RAG 检索</a> ·
+    <a href="../lessons/0006-rerank-citations.html">第 6 课 重排与引用</a> ·
+    <a href="../lessons/0013-eval-datasets-judge.html">第 13 课 评测 I</a> ·
+    <a href="../lessons/0014-trajectory-passk-ci.html">第 14 课 评测 II</a> ·
+    <a href="../lessons/0019-vertical-slice.html">第 19 课 垂直切片</a> ·
+    <a href="../reference/rag-retrieval-checklist.html">RAG 检索清单</a> ·
+    <a href="../reference/eval-checklist.html">评测清单</a>.
+  </p>
+
+  <nav class="footer-nav">
+    <a href="vertical-slice-checklist.html">← 垂直切片清单</a>
+    <a href="course-roadmap.html">课程路线图</a>
+    <a href="glossary.html">术语表</a>
+    <a class="next" href="../lessons/0020-code-rag.html">第 20 课：代码 RAG →</a>
+  </nav>
+
+</main>
+
+<script src="../assets/course.js"></script>
+</body>
+</html>

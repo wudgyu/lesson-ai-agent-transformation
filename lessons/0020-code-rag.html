@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 20 课 · 代码 RAG：把仓库接成证据源</title>
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  .metric-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0.7rem;
+    margin: 1.2rem 0 1.6rem;
+  }
+  .metric {
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
+    border-radius: 0 0 4px 4px;
+    padding: 0.65rem 0.8rem;
+    background: color-mix(in srgb, var(--rule) 10%, transparent);
+    font-family: var(--sans);
+  }
+  .metric .v {
+    font-family: var(--mono);
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+  .metric .k {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.4;
+    margin-top: 0.2rem;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.2rem 0 1.6rem;
+  }
+  .two-col > div {
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.8rem 0.95rem 0.5rem;
+    background: color-mix(in srgb, var(--rule) 10%, transparent);
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    line-height: 1.55;
+  }
+  .two-col h4 {
+    margin: 0 0 0.4rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .two-col ul { margin: 0; padding-left: 1.1rem; }
+  .two-col li { margin: 0.22rem 0; }
+  @media (max-width: 700px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    background: var(--code-bg);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 0.05em 0.32em;
+    white-space: nowrap;
+  }
+
+  .quote-line {
+    border-left: 3px solid var(--accent);
+    padding: 0.15rem 0 0.15rem 1rem;
+    margin: 1.2rem 0;
+    font-style: italic;
+    color: var(--ink-soft);
+  }
+  .quote-line cite {
+    display: block;
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-style: normal;
+    color: var(--muted);
+    margin-top: 0.35rem;
+  }
+
+  .flow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.7;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 0.9rem 1rem;
+    background: color-mix(in srgb, var(--rule) 8%, transparent);
+    overflow-x: auto;
+    white-space: pre;
+    margin: 1.2rem 0 1.5rem;
+  }
+
+  .case-card {
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--note);
+    border-radius: 0 4px 4px 0;
+    padding: 0.85rem 1rem 0.7rem;
+    margin: 1.2rem 0 1.5rem;
+    background: color-mix(in srgb, var(--note-soft) 55%, transparent);
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    line-height: 1.55;
+  }
+  .case-card .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.8rem;
+    align-items: baseline;
+    margin-bottom: 0.45rem;
+  }
+  .case-card .id {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .case-card .name { font-weight: 650; }
+  .case-card .slice {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    color: var(--muted);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 0.02rem 0.3rem;
+  }
+  .case-card p { margin: 0.3rem 0; }
+
+  .matrix td:first-child {
+    font-family: var(--mono);
+    white-space: nowrap;
+    font-size: 0.78rem;
+  }
+  .matrix td { font-size: 0.8rem; }
+  .matrix .num { font-family: var(--mono); text-align: center; }
+
+  .evidence {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.6;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--rule) 8%, transparent);
+    padding: 0.9rem 1rem;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 1.2rem 0 1.5rem;
+  }
+</style>
+</head>
+<body>
+<div class="progress-bar" aria-hidden="true"></div>
+
+<main class="lesson">
+
+  <div class="course-kicker">AI Agent 转型课 · 项目阶段 · 第 20 课</div>
+  <h1>代码 RAG：把仓库接成证据源</h1>
+  <p class="subtitle">检索层负责找到正确的行，生成层负责解释这些行。</p>
+  <div class="meta">
+    <span>Lesson 0020</span>
+    <span>约 120 分钟</span>
+    <span>阅读 35′ · 测验 8′ · Lab 75′</span>
+    <span>Python ≥ 3.9 · 仅标准库</span>
+  </div>
+
+  <p class="lede">
+    第 19 课的 <code>read_code</code> 读的是 fixture 里预置的几条代码片段：工具输出由 case 准备好，
+    模型只需要在已有证据上做判断。真实仓库不是这样。一个 Java 微服务有几百个文件、
+    几千个方法，模型不可能先知道该读哪个文件。这一课把 RepoMedic 的知识层补上：
+    从告警文本或栈帧出发，检索到正确的代码/配置/runbook 行，打包成带系统 id 和行号的证据，
+    再用一套<strong>独立的检索评测</strong>证明它有效——而不是只看最终答案。
+  </p>
+
+  <div class="metric-strip">
+    <div class="metric"><div class="v">21 → 77</div><div class="k">语料文件 → 结构 chunk；方法、配置块、文档节、pom block</div></div>
+    <div class="metric"><div class="v">1.000 / 0.929</div><div class="k">Recall@5：候选 / 固定窗口 baseline</div></div>
+    <div class="metric"><div class="v">0.893 / 0.723</div><div class="k">MRR：候选 / baseline；top-1 仍有失败</div></div>
+    <div class="metric"><div class="v">419 / 778</div><div class="k">每次查询的 context token：候选约一半</div></div>
+    <div class="metric"><div class="v">0 / 1</div><div class="k">negative false positive：候选会拒答，baseline 不会</div></div>
+    <div class="metric"><div class="v">72</div><div class="k">离线测试，仅标准库，不联网</div></div>
+  </div>
+
+  <p class="small">
+    术语以<a href="../reference/glossary.html">术语表</a>为准：
+    <a href="../reference/glossary.html#term-rag">RAG</a>、
+    <a href="../reference/glossary.html#term-chunking">chunking</a>、
+    <a href="../reference/glossary.html#term-bm25">BM25</a>、
+    <a href="../reference/glossary.html#term-hybrid-search">hybrid search</a>、
+    <a href="../reference/glossary.html#term-recall-k">Recall@k</a>、
+    <a href="../reference/glossary.html#term-mrr">MRR</a>、
+    <a href="../reference/glossary.html#term-rerank">reranking</a>、
+    <a href="../reference/glossary.html#term-citation">citation</a>、
+    <a href="../reference/glossary.html#term-evidence-ledger">evidence ledger</a>、
+    <a href="../reference/glossary.html#term-abstention">abstention</a>、
+    <a href="../reference/glossary.html#term-parent-child">parent-child</a>、
+    <a href="../reference/glossary.html#term-code-rag">code RAG</a>。
+  </p>
+
+  <details class="recall">
+    <summary>90 秒回忆：先别往下看，回答三件事
+      <ol>
+        <li>第 19 课的 <code>read_code</code> 为什么在真实仓库里不够用？</li>
+        <li>citation guard 能证明什么、不能证明什么？</li>
+        <li>为什么“把所有代码都返回”能刷高 recall，却仍然是有害的？</li>
+      </ol>
+    </summary>
+    <div><strong>对答案：</strong>
+      <ol>
+        <li>0019 的 fixture 已经预置了工具输出，模型不需要在真实仓库里定位文件；真实仓库里模型不知道路径和符号。没有检索，模型只能猜路径，或者把所有文件塞进上下文。</li>
+        <li>它只能证明 claim 引用的 evidence id 存在于本次 run 的账本、并且非空；它不能证明证据支持 claim。支持性需要 NLI、judge 或人工。</li>
+        <li>recall 的分母是“期望证据”，返回全部会让每条期望证据都出现在 top-k；但上下文成本爆炸、噪声淹没真正证据、no-answer 能力消失。检索评测必须同时看 MRR、context tokens 与 negative FP。</li>
+      </ol>
+    </div>
+    <p class="small">有一题答不上来？先回 <a href="0019-vertical-slice.html">第 19 课</a> 的“四道守卫”与“停止状态”两节补一眼。</p>
+  </details>
+
+  <div class="toc no-print">
+    <div class="toc-title">本课地图</div>
+    <ol>
+      <li><a href="#why">为什么代码 RAG 不是文档 RAG</a></li>
+      <li><a href="#chunk">分块：方法边界比 40 行窗口重要</a></li>
+      <li><a href="#token">分词：CamelCase 是代码的“词”</a></li>
+      <li><a href="#rank">排序：BM25 加确定性信号</a></li>
+      <li><a href="#evidence">证据：retrieve → read → 行号引用</a></li>
+      <li><a href="#eval">评测：四条曲线，不是一个总分</a></li>
+      <li><a href="#lab">Lab：77 chunks、15 cases、72 tests</a></li>
+      <li><a href="#read">读结果：Q13/Q14 的 top-1 失败</a></li>
+      <li><a href="#integrate">接回 RepoMedic：search_code 工具</a></li>
+      <li><a href="#java">和 Java 后端对照</a></li>
+      <li><a href="#quiz">检验一下</a></li>
+      <li><a href="#reading">本课精读</a></li>
+    </ol>
+  </div>
+
+  <div class="callout win">
+    <span class="label">本课结束时，你能</span>
+    <p>① 为客户代码库设计结构分块，保留 path / symbol / 行号；
+    ② 用 identifier-aware tokenization 与字段加权 BM25 建一个可解释索引；
+    ③ 用栈帧、identifier、文件名与 kind hint 做 rerank，并知道每个信号的代价；
+    ④ 实现 retrieve → read → evidence pack，把方法 chunk 与类 header 分开；
+    ⑤ 用 Recall@k、MRR、nDCG、context tokens、negative FP 与 ablation 评估检索层；
+    ⑥ 解释 Q13/Q14 为什么“找到了但第一条不对”，以及这和“没找到”是两种失败。</p>
+  </div>
+
+  <h2 id="why"><span class="num">01</span>为什么代码 RAG 不是文档 RAG 换个语料<a class="anchor" href="#why">¶</a></h2>
+
+  <p>
+    文档 RAG 的典型问题是“这段话在哪个 chunk 里”；代码 RAG 的问题更接近
+    “这个错误栈指向的方法在哪、它的类上下文是什么、配置键在哪个文件里”。
+    代码有结构、有精确标识符、有行号，也有比自然语言更硬的引用要求：
+    一句“连接池上限是 10”必须能落到 <code>application.yml</code> 的具体行，
+    而不是“某份文档里提到过”。
+  </p>
+
+  <table>
+    <thead><tr><th>维度</th><th>文档 RAG</th><th>代码 RAG</th></tr></thead>
+    <tbody>
+      <tr><td>切分单位</td><td>段落、句子、固定 token 窗口</td><td>方法/类、配置 key path、pom dependency、文档节</td></tr>
+      <tr><td>强信号</td><td>语义相似、同义改写</td><td>类名、方法名、错误码、配置键、栈帧、文件路径</td></tr>
+      <tr><td>结构</td><td>弱；段落顺序即可</td><td>强；方法不能切在语句中间，类的字段是方法的上下文</td></tr>
+      <tr><td>引用</td><td>文档 + chunk / 字符 span</td><td>path + start_line + end_line + symbol</td></tr>
+      <tr><td>失败模式</td><td>missing content、lost in the middle</td><td>切错方法、标识符不匹配、注释当实现、版本冲突</td></tr>
+      <tr><td>评测</td><td>context recall / faithfulness</td><td>Recall@k / MRR / nDCG / 行级引用正确率</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    cAST 论文把分块看作代码 RAG 里被低估的一环：按行切会切断函数，或者把不相关的代码拼在一起；
+    它用 AST 递归切分过大的节点、合并大小合适的兄弟节点，报告 RepoEval 上 Recall@5 +4.3、
+    SWE-bench 上 Pass@1 +2.67。这个结果支持“结构分块”，但它不是无条件真理。
+  </p>
+
+  <div class="quote-line">
+    “Line-based methods can split functions or combine unrelated code, reducing generation quality.
+    cAST instead uses abstract syntax trees ... creating coherent, self-contained chunks.”
+    <cite><a href="https://arxiv.org/abs/2506.15655">cAST: Enhancing Code Retrieval-Augmented Generation with Structural Chunking via Abstract Syntax Tree (arXiv:2506.15655)</a></cite>
+  </div>
+
+  <p>
+    另一篇更大规模、按预算做实验的工作给出了相反的证据：在 Long Code Arena 上，
+    简单的按行切分在不同 context budget 下与语法感知切分<strong>打平</strong>；
+    小预算下 32–64 行最好，16k token 时整文件检索也有竞争力；对 PL→PL（代码到代码），
+    BM25 + word splitting 的质量/延迟权衡最好，dense 在 NL→PL 上更强但慢约 100 倍。
+    这不是“结构分块没用”，而是提醒你：<strong>分块策略要和任务、预算、语料一起测</strong>。
+  </p>
+
+  <div class="quote-line">
+    “Line-based segmentation matched syntax-aware splitting across budgets.”
+    “BM25 + word splitting offers the best quality-latency trade-off.”
+    <cite><a href="https://arxiv.org/abs/2510.20609">Practical Code RAG at Scale: Task-Aware Retrieval Design Choices under Compute Budgets (arXiv:2510.20609)</a></cite>
+  </div>
+
+  <p>
+    本 lab 的选择是：语料小、要求行级引用、要求可解释，所以用结构分块 + BM25 + rerank；
+    同时保留一个固定 40 行窗口的 baseline，用同一批 case 对比。这不是为了证明“结构一定赢”，
+    而是为了让你看到<strong>每一种选择在指标上的代价</strong>：
+    baseline 的 Recall@5 并不低（0.929），但 context 是候选的约 1.9 倍，而且完全没有 no-answer 能力。
+  </p>
+
+  <div class="formula">
+    code RAG = <strong>chunk shape</strong> × <strong>retrieval signal</strong> × <strong>evidence contract</strong>
+    <small>三者都必须用同一批 golden set 评测；换掉任何一个，指标都要重跑。</small>
+  </div>
+
+  <p>
+    CoIR  benchmark 进一步说明“代码检索没有单一赢家”：它覆盖 10 个数据集、8 类任务、7 个领域、
+    14 种语言，用 NDCG@10 评测；即使最强的检索模型也有明显短板，而且“No Single Model Dominates
+    Across All Tasks”。所以本课不会给你一个“最佳配置”，而是给你一套<strong>做选择和验证选择</strong>的方法。
+  </p>
+
+  <div class="quote-line">
+    “Even state-of-the-art models struggle.” “No Single Model Dominates Across All Tasks.”
+    <cite><a href="https://arxiv.org/abs/2407.02883">CoIR: A Comprehensive Benchmark for Code Information Retrieval Models (arXiv:2407.02883)</a></cite>
+  </div>
+
+  <h2 id="chunk"><span class="num">02</span>分块：方法边界比 40 行窗口重要<a class="anchor" href="#chunk">¶</a></h2>
+
+  <p>
+    本 lab 的语料有 21 个文件、77 个 chunk。不是“把每个文件切成 40 行”，而是：
+  </p>
+
+  <div class="flow">Java       一个方法一个 java_method chunk；类声明 + 字段是它的 context
+YAML       按 key path 切：spring.datasource、payment.upstream；保留缩进与完整 key
+Markdown   每个标题只拥有自己的正文；H1 不会吞掉所有 H2
+pom.xml    每个 &lt;dependency&gt; 一个 block；记录 artifact + version
+未知类型   固定窗口 fallback，只做 baseline / 兜底</div>
+
+  <p>
+    一个方法 chunk 长这样。注意 <code>text</code> 只是可引用的方法行，
+    <code>header</code> 才带 package、imports 与类字段；引用时只算 <code>text</code> 的行号。
+  </p>
+
+  <pre><code>{
+  "path": "checkout-api/src/main/java/com/example/checkout/DataSourceConfig.java",
+  "kind": "java_method",
+  "symbol": "DataSourceConfig.dataSource",
+  "start_line": 11,
+  "end_line": 19,
+  "text": "    @Bean\n    public HikariDataSource dataSource() {\n        HikariConfig config = new HikariConfig();\n        config.setMaximumPoolSize(10);\n        ...\n    }",
+  "header": "package com.example.checkout;\nimport com.zaxxer.hikari.HikariConfig;\n...\n@Configuration\npublic class DataSourceConfig {\n}"
+}</code></pre>
+
+  <p>
+    为什么不让方法 chunk 直接吞掉整个类？因为引用会变得不精确：模型说“连接池上限是 10”，
+    你应该能指到 <code>setMaximumPoolSize(10)</code> 这一行，而不是“这个类的第 1–80 行”。
+    为什么又要带 header？因为方法体里的 <code>HikariConfig</code> 离开 package/import 后，
+    模型可能不知道它是什么。这就是第 5 课讲过的<strong>父子检索</strong>：
+    用小子块精确命中，用父级 context 帮生成。
+  </p>
+
+  <div class="two-col">
+    <div>
+      <h4>结构分块给你的</h4>
+      <ul>
+        <li>方法不被切断，控制流完整</li>
+        <li>path / symbol / 行号可直接引用</li>
+        <li>类 header 作为 context，不污染行号</li>
+        <li>配置 key path、pom artifact 可精确匹配</li>
+        <li>chunk id 稳定，可重建索引</li>
+      </ul>
+    </div>
+    <div>
+      <h4>结构分块要你付的</h4>
+      <ul>
+        <li>要为每种语言/文件类型写 parser 或 fallback</li>
+        <li>大方法仍会超预算，需要二次切分策略</li>
+        <li>AST 解析有依赖与性能成本</li>
+        <li>生成代码、宏、模板可能解析失败</li>
+        <li>“结构正确”不等于“检索相关”</li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="small">
+    cAST 用 AST 递归切分/合并；生产环境应优先 tree-sitter、JavaParser、Spoon 之类的 parser。
+    本 lab 的 <code>chunker.py</code> 用括号匹配与有限状态机做教学替身，保留“方法边界 + 行号 + symbol”
+    这个契约；换 parser 不应改变 retrieval / citation / eval 的接口。
+  </p>
+
+  <h2 id="token"><span class="num">03</span>分词：CamelCase 是代码的“词”<a class="anchor" href="#token">¶</a></h2>
+
+  <p>
+    自然语言的空白分词器遇到代码会立刻失效。考虑这几个写法：
+  </p>
+
+  <table>
+    <thead><tr><th>写法</th><th>空白/小写 tokenizer</th><th>identifier-aware tokenizer</th></tr></thead>
+    <tbody>
+      <tr><td><code>maximumPoolSize</code></td><td><code>maximumpoolsize</code></td><td><code>maximumpoolsize</code> + <code>maximum</code> + <code>pool</code> + <code>size</code></td></tr>
+      <tr><td><code>maximum-pool-size</code></td><td><code>maximum</code> + <code>pool</code> + <code>size</code></td><td>同上</td></tr>
+      <tr><td><code>setMaximumPoolSize</code></td><td><code>setmaximumpoolsize</code></td><td><code>set</code> + <code>maximum</code> + <code>pool</code> + <code>size</code></td></tr>
+      <tr><td><code>HTTPResponse</code></td><td><code>httpresponse</code></td><td><code>http</code> + <code>response</code></td></tr>
+      <tr><td><code>NoSuchMethodError</code></td><td><code>nosuchmethoderror</code></td><td><code>no</code> + <code>such</code> + <code>method</code> + <code>error</code></td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    本 lab 的 <code>tokenizer.py</code> 同时保留完整小写标识符与拆分后的词项：
+    <code>maximumPoolSize</code> 会贡献 <code>maximumpoolsize</code>、<code>maximum</code>、
+    <code>pool</code>、<code>size</code>。完整形式让精确匹配仍然可能，拆分后的词让
+    <code>maximum-pool-size</code> 与 <code>setMaximumPoolSize</code> 共享信号。
+    这是一个很小的改动，但它解释了为什么 baseline 在 Q11“maximumPoolSize 在哪配置”上
+    需要靠别的词兜底，而 candidate 能直接命中 <code>DataSourceConfig</code>。
+  </p>
+
+  <p>查询侧还要多做四件事：</p>
+
+  <table>
+    <thead><tr><th>信号</th><th>例子</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td>栈帧解析</td><td><code>at com.x.ProductService.enrich(ProductService.java:28)</code></td><td>拿到 class / method / file / line，作为强 rerank 信号</td></tr>
+      <tr><td>文件提示</td><td><code>application.yml</code>、<code>pom.xml</code></td><td>用户显式给了文件，必要时过滤到该文件</td></tr>
+      <tr><td>kind hint</td><td>“配置 / 依赖 / runbook / Java 方法”</td><td>在 yaml / xml / markdown / java 之间做偏好</td></tr>
+      <tr><td>症状 → 代码词</td><td><code>HikariPool timeout</code> → <code>pool</code> / <code>connection</code> / <code>datasource</code></td><td>告警词与实现词不重叠时，补一层轻量扩展</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <span class="label">扩展不是越多越好</span>
+    <p>
+      症状扩展会提高 recall，也会拉低 precision。本 lab 的扩展表是手写的、少而可解释的；
+      每次加词都要跑同一批 case，看 MRR 与 negative FP 是否变差。不要用“同义词库很大”当作质量证明。
+    </p>
+  </div>
+
+  <h2 id="rank"><span class="num">04</span>排序：BM25 加确定性信号<a class="anchor" href="#rank">¶</a></h2>
+
+  <p>
+    BM25 仍然是代码检索的强 baseline：它擅长精确标识符、错误码、配置键，而且可解释、无网络、确定性强。
+    本 lab 给不同字段加权：symbol ×4、path ×2、context ×1.5、body ×1，然后用标准 BM25 打分。
+  </p>
+
+  <pre><code>tf(term, chunk) = 4·tf_symbol + 2·tf_path + 1.5·tf_context + 1·tf_body
+score = Σ idf(term) · tf·(k1+1) / (tf + k1·(1−b+b·len/avg_len))
+k1 = 1.2, b = 0.75</code></pre>
+
+  <p>
+    光有 BM25 不够。一个告警里同时出现 <code>HikariPool</code>、<code>active_connections</code>、
+    <code>maximum-pool-size</code> 时，runbook 的 Symptoms 节会拿到非常高的 BM25 分；
+    但用户问的是“哪个配置导致的”，真正该引用的是 <code>application.yml</code>。
+    所以需要在 BM25 之上加一层<strong>确定性的 rerank</strong>：
+  </p>
+
+  <table class="matrix">
+    <thead><tr><th>信号</th><th>本 lab 权重</th><th>为什么</th><th>风险</th></tr></thead>
+    <tbody>
+      <tr><td>stack_class</td><td>+8</td><td>栈帧里的类名是强证据</td><td>异常栈可能指向调用点，不是根因</td></tr>
+      <tr><td>stack_method</td><td>+6</td><td>方法名通常唯一</td><td>重载/生成代码可能重名</td></tr>
+      <tr><td>stack_file</td><td>+4</td><td>文件名直接约束</td><td>同名文件跨模块</td></tr>
+      <tr><td>stack_line</td><td>+3</td><td>行号落在 chunk 内</td><td>行号漂移/版本不一致</td></tr>
+      <tr><td>identifier_symbol</td><td>+5</td><td>查询里的 CamelCase 命中 symbol</td><td>标识符可能只出现在注释</td></tr>
+      <tr><td>identifier_text</td><td>+3</td><td>标识符出现在正文</td><td>命中注释/字符串，不是实现</td></tr>
+      <tr><td>path_term</td><td>+1.5</td><td>服务名/文件名匹配</td><td>路径噪声</td></tr>
+      <tr><td>file_hint</td><td>+10 或硬过滤</td><td>用户显式给文件</td><td>文件名写错就返回空</td></tr>
+      <tr><td>kind_hint</td><td>+2.5（yaml/xml/md）/+2（java）</td><td>“配置/依赖/runbook”意图</td><td>意图分类错会压过内容</td></tr>
+      <tr><td>term_coverage</td><td>+1.5 × coverage</td><td>查询词覆盖度</td><td>长查询天然覆盖率低</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    这些权重不是“正确答案”，是<strong>可实验的起点</strong>。本 lab 的 <code>--ablate</code>
+    可以把某一层关掉，用同一批 case 看 delta；这比在 prompt 里写“请优先看配置文件”可靠得多。
+  </p>
+
+  <p>排序之后还有三个工程约束，缺一个都会让结果“看起来能用、实际不能用”：</p>
+
+  <div class="two-col">
+    <div>
+      <h4>去重与多样性</h4>
+      <ul>
+        <li>同文件最多 2 条，避免一个文件刷满 top-5</li>
+        <li>span 重叠的 chunk 只留一条（YAML 的 <code>spring</code> 与 <code>spring.datasource</code>）</li>
+        <li>优先更具体的 chunk，而不是父块</li>
+      </ul>
+    </div>
+    <div>
+      <h4>预算与拒答</h4>
+      <ul>
+        <li>token budget 是硬约束；超预算宁少一条，不切方法</li>
+        <li>query term coverage 低于阈值 → <code>no_answer</code></li>
+        <li>拒答返回空 evidence，不返回“最不差”的代码</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="evidence"><span class="num">05</span>证据：retrieve → read → 行号引用<a class="anchor" href="#evidence">¶</a></h2>
+
+  <p>
+    检索的终点不是“一段相关文本”，而是一个能被 0019 的证据账本接收的对象：
+    系统分配 id、带 path / symbol / 行号 / 可引用文本 / 父级 context / token 估算。
+    lab 的 <code>Evidence.as_dict()</code> 就是为这个契约写的：
+  </p>
+
+  <div class="evidence">{
+  "id": "E1",
+  "path": "checkout-api/src/main/java/com/example/checkout/DataSourceConfig.java",
+  "kind": "java_method",
+  "symbol": "DataSourceConfig.dataSource",
+  "start_line": 11,
+  "end_line": 19,
+  "text": "@Bean\npublic HikariDataSource dataSource() { ... }",
+  "context": "package com.example.checkout;\nimport com.zaxxer.hikari.HikariConfig;\n...",
+  "tokens": 103,
+  "score": 20.0,
+  "truncated": false
+}</div>
+
+  <p>
+    三个细节决定了它能不能被信任：
+  </p>
+
+  <ol>
+    <li><strong>id 由系统发。</strong>模型只看到 <code>E1</code>、<code>E2</code>，不能创建、复用或猜测。
+    这和 0019 的 evidence ledger 是同一条规则。</li>
+    <li><strong>text 与 context 分开。</strong>引用只能落在 text 的行号；context 是类 header，帮模型理解，
+    不能被当成“第 1–80 行”引用。</li>
+    <li><strong>完整方法优先。</strong>token 预算不够时，保留一个完整方法，而不是把方法切成两半。
+    半个方法会丢控制流，也会让行号引用变得危险。</li>
+  </ol>
+
+  <p>
+    引用校验仍然只做四件事：id 存在、path 匹配、span 在 evidence 内、quote 在 span 内。
+    lab 的 <code>cite</code> 命令把五种结果都打印出来：
+  </p>
+
+  <pre class="trace">valid span           ok=True  issues=- support_checked=False
+unknown id           ok=False issues=['unknown_evidence']
+wrong file           ok=False issues=['path_mismatch']
+span out of bounds   ok=False issues=['span_out_of_bounds']
+quote not found      ok=False issues=['quote_not_found']</pre>
+
+  <p>
+    最后一行 <code>support_checked=False</code> 很重要。它提醒你：这段代码确实在该文件、
+    该行、该 quote 里，但它是否支持“连接池耗尽的根因是 pool size=10”？
+    这需要 NLI / judge / 人工。第 6 课和第 19 课都讲过这个边界，本课把它落到代码行上。
+  </p>
+
+  <div class="callout accent">
+    <span class="label">本课最重要的一句话</span>
+    <p>
+      检索层只负责“证据在哪里”，不负责“证据说明了什么”。把这两件事混在一起，
+      你就无法区分 retrieval miss、evidence ignored 和 wrong conclusion。
+    </p>
+  </div>
+
+  <h2 id="eval"><span class="num">06</span>评测：四条曲线，不是一个总分<a class="anchor" href="#eval">¶</a></h2>
+
+  <p>
+    本 lab 的 <code>eval_cases.json</code> 有 15 个 case：11 个常规（stack_trace / symptom / config / docs）、
+    3 个 hard（hard_symptom / hard_dependency / hard_config）、1 个 negative。
+    相关性定义在“文件 + 独特文本”上，而不是“必须命中某个 chunk symbol”——
+    这样固定窗口 baseline 与结构分块 candidate 才能在同一把尺子上比较。
+  </p>
+
+  <div class="metric-strip">
+    <div class="metric"><div class="v">Recall@k</div><div class="k">期望证据有多少出现在 top-k；下限指标</div></div>
+    <div class="metric"><div class="v">MRR</div><div class="k">第一条相关结果的排名倒数；看 top-1</div></div>
+    <div class="metric"><div class="v">nDCG@k</div><div class="k">多相关证据的排序质量</div></div>
+    <div class="metric"><div class="v">context tokens</div><div class="k">每次查询放进上下文的 token 成本</div></div>
+    <div class="metric"><div class="v">negative FP</div><div class="k">无关查询是否仍返回证据</div></div>
+  </div>
+
+  <p>
+    Recall@k 只看“有没有找到”，MRR 看“第一条对不对”，nDCG 看“多条相关证据排得好不好”，
+    context tokens 看“找到的代价”，negative FP 看“该拒时能不能拒”。
+    单独任何一个都能被刷：返回全部能刷 Recall；只返回一条最像的能刷 MRR；不拒答能刷“总有结果”。
+    所以必须成对看。
+  </p>
+
+  <table class="matrix">
+    <thead><tr><th>指标</th><th>本 lab 读数（候选 / baseline）</th><th>它掩盖了什么</th></tr></thead>
+    <tbody>
+      <tr><td>Recall@5</td><td>1.000 / 0.929</td><td>返回全部也能接近 1.0；不看成本与 top-1</td></tr>
+      <tr><td>MRR</td><td>0.893 / 0.723</td><td>第一条相关但后面全噪声仍然得高分</td></tr>
+      <tr><td>nDCG@5</td><td>0.924 / 0.745</td><td>多相关场景下的排序质量</td></tr>
+      <tr><td>context tokens</td><td>419 / 778</td><td>只算放进去的 token，不算模型是否读了</td></tr>
+      <tr><td>negative FP</td><td>0 / 1</td><td>拒答质量；需要单独校准阈值</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    ablation 是这一节的“归因工具”。关掉 identifier split、rerank、file filter、kind hint，
+    看哪个指标掉、哪条 case 掉：
+  </p>
+
+  <table class="matrix">
+    <thead><tr><th>配置</th><th>Recall@5</th><th>MRR</th><th>nDCG</th><th>读法</th></tr></thead>
+    <tbody>
+      <tr><td>full</td><td>1.000</td><td>0.893</td><td>0.924</td><td>全部层</td></tr>
+      <tr><td>ablate split</td><td>1.000</td><td>0.832</td><td>0.877</td><td>复合标识符不再匹配，top-1 掉</td></tr>
+      <tr><td>ablate rerank</td><td>1.000</td><td>0.800</td><td>0.854</td><td>栈帧/文件/符号信号消失</td></tr>
+      <tr><td>ablate file_filter</td><td>1.000</td><td>0.845</td><td>0.888</td><td>显式文件名不再约束</td></tr>
+      <tr><td>ablate kind_hint</td><td>0.964</td><td>0.854</td><td>0.878</td><td>“配置/依赖”意图消失，掉 recall</td></tr>
+    </tbody>
+  </table>
+
+  <p class="small">
+    delta 不大，因为 15 个 case 是种子集，不是 benchmark。真实项目要扩到 40–100 个 case，
+    并加入真实仓库的长文件、生成代码、注释噪声与多仓库场景；每次调参都要留 holdout，
+    否则你只是在背这 15 个 case。
+  </p>
+
+  <h2 id="lab"><span class="num">07</span>Lab：77 chunks、15 cases、72 tests<a class="anchor" href="#lab">¶</a></h2>
+
+  <p>
+    lab 在 <code>labs/0020-code-rag</code>。只需要 Python ≥ 3.9 标准库；72 个测试不联网、
+    不需要 API key、不调用模型。
+  </p>
+
+  <h3>Step 0 · 环境（2 分钟）</h3>
+
+  <pre><code>cd labs/0020-code-rag
+python3 --version          # 需要 ≥ 3.9
+python3 -m unittest test_code_rag -v</code></pre>
+
+  <p>应该看到 <code>Ran 72 tests ... OK</code>。在 Python 3.9.25 与 3.12.16 上都应通过。</p>
+
+  <h3>Step 1 · 建索引（8 分钟）</h3>
+
+  <pre><code>python3 code_rag_cli.py index</code></pre>
+
+  <pre class="trace">files: 21
+chunks: 77
+kinds: java_class=15, java_method=33, markdown_section=12, xml_block=4, yaml_block=13
+avg lines/chunk: 5.2
+index: chunks=77 terms=496 avg_doc_len=...</pre>
+
+  <p>
+    先看 <code>java_method=33</code>：每个方法一个 chunk；<code>yaml_block=13</code> 是 key path；
+    <code>markdown_section=12</code> 是文档节。没有“40 行窗口”这种单位。
+  </p>
+
+  <h3>Step 2 · 搜一条栈帧（10 分钟）</h3>
+
+  <pre><code>python3 code_rag_cli.py search "Trace: at com.example.product.ProductService.enrich(ProductService.java:28). List page p99 180ms -> 2.4s, one request logged 500 SELECT * FROM sku WHERE id=?"</code></pre>
+
+  <p>
+    第一条应该是 <code>ProductService.enrich</code>，reasons 里能看到
+    <code>stack_class</code>、<code>stack_method</code>、<code>stack_file</code>、<code>stack_line</code>。
+    再跑一次 baseline：
+  </p>
+
+  <pre><code>python3 code_rag_cli.py search "Trace: at com.example.product.ProductService.enrich(ProductService.java:28)" --baseline</code></pre>
+
+  <p>
+    baseline 会把整个 40 行窗口排上来，symbol 是 <code>路径:1</code>，没有方法级行号。
+    它“也找到了”，但引用粒度完全不同。
+  </p>
+
+  <h3>Step 3 · 看证据包（10 分钟）</h3>
+
+  <pre><code>python3 code_rag_cli.py evidence "Where is maximumPoolSize configured for checkout-api's Hikari datasource?" --lines 6</code></pre>
+
+  <p>
+    你会看到 E1…E5，每条有 path、symbol、start_line、end_line、context、tokens。
+    问题：为什么 E1 是 <code>DataSourceConfig.dataSource</code>，而不是
+    <code>application.yml</code>？两个都设置了 pool size，哪个才是“配置的来源”？
+    这就是“代码 vs 配置”的重复证据问题——真实项目里要靠 ADR 或工具契约决定优先级。
+  </p>
+
+  <h3>Step 4 · 跑评测（15 分钟）</h3>
+
+  <pre><code>python3 code_rag_cli.py eval --out out/retrieval-report.md</code></pre>
+
+  <pre class="trace">retrieval evaluation · 15 cases · top-k=5
+baseline  R@5=0.929 · MRR=0.723 · nDCG=0.745 · ctx=778 tok · pass=0.867 · negative_FP=1
+candidate R@5=1.000 · MRR=0.893 · nDCG=0.924 · ctx=419 tok · pass=1.000 · negative_FP=0</pre>
+
+  <p>
+    打开 <code>out/retrieval-report.md</code>。不要只看 Summary；
+    看 <code>Top-1 misses</code>：Q13/Q14 的 recall 是 1.0，但第一条是 runbook，期望证据在 rank 4。
+    这就是“找到了，但排序不对”——它不会让 contract pass 失败，但会拉低 MRR，也会让模型先读错文档。
+  </p>
+
+  <h3>Step 5 · 做 ablation（15 分钟）</h3>
+
+  <pre><code>python3 code_rag_cli.py compare
+python3 code_rag_cli.py eval --ablate split
+python3 code_rag_cli.py eval --ablate rerank
+python3 code_rag_cli.py eval --ablate file_filter
+python3 code_rag_cli.py eval --ablate kind_hint</code></pre>
+
+  <p>
+    把每一次的 R@5、MRR、nDCG、ctx 记下来，回答两个问题：
+    哪一层对 MRR 贡献最大？哪一层对 recall 贡献最大？
+    如果某个 ablation 没有任何变化，可能是这一层没有生效，也可能是 case 太简单。
+  </p>
+
+  <h3>Step 6 · 引用校验（10 分钟）</h3>
+
+  <pre><code>python3 code_rag_cli.py cite</code></pre>
+
+  <p>
+    五种结果分别对应：合法 span、未知 id、错文件、越界行、quote 不在 span 内。
+    注意最后一行 <code>support_checked=False</code>：它没有、也不能证明“这段代码支持结论”。
+  </p>
+
+  <ul class="checklist" data-persist="lesson20">
+    <li><label><input type="checkbox"><span>能解释为什么方法 chunk 要带类 header，但引用只算方法行。</span></label></li>
+    <li><label><input type="checkbox"><span>能说清 identifier splitting 解决的是哪类匹配问题。</span></label></li>
+    <li><label><input type="checkbox"><span>能画出 BM25 → rerank → dedupe → evidence → citation 的管线。</span></label></li>
+    <li><label><input type="checkbox"><span>能解释 Recall@5 高、MRR 低意味着什么，并举出 Q13/Q14。</span></label></li>
+    <li><label><input type="checkbox"><span>能说明为什么 baseline 的 negative FP=1 是能力缺失，不是“多返回一点”。</span></label></li>
+    <li><label><input type="checkbox"><span>能用 <code>--ablate</code> 定位某个指标是哪一层挣到的。</span></label></li>
+  </ul>
+
+  <p class="small">
+    配套参考：<a href="../reference/code-rag-checklist.html">代码 RAG 检索清单</a> ·
+    lab README：<a href="../labs/0020-code-rag/README.md">0020-code-rag</a>。
+    卡住时把 <code>search</code> 或 <code>eval</code> 的输出贴回终端，我们一起定位到
+    chunk / token / rerank / evidence / citation 的某一层。
+  </p>
+
+  <h2 id="read"><span class="num">08</span>读结果：Q13/Q14 的 top-1 失败<a class="anchor" href="#read">¶</a></h2>
+
+  <p>
+    这两条 case 是本课最值得看的失败，因为它们不是“没找到”，而是“找到了但先读了别的”。
+  </p>
+
+  <div class="case-card">
+    <div class="head">
+      <span class="id">Q13</span>
+      <span class="name">HikariPool 超时：runbook 抢了配置的第一名</span>
+      <span class="slice">hard_symptom</span>
+    </div>
+    <p>查询只说症状：<code>HikariPool-1 timeout</code>、<code>active_connections=10/10</code>，问“pool cap 在哪设置”。</p>
+    <p>结果：runbook 的 <code>Symptoms</code> 节排第一（它几乎逐字包含这些词），
+    <code>application.yml</code> 的 <code>spring.datasource</code> 排第四；Recall@5=1.0，MRR=0.25。</p>
+    <p><strong>原因：</strong>症状词与文档词高度重叠，而配置块只有 <code>maximum-pool-size: 10</code> 这样的键值；
+    BM25 更偏爱“把话说得像告警”的文本。</p>
+    <p><strong>可用修法：</strong>让查询带 <code>application.yml</code>（用户常见做法），或加“配置/设置”意图 + 文件过滤；
+    但不要为了让 Q13 变绿而把 runbook 一律降权——runbook 的 Symptoms 对“怎么确认”仍然是有用证据。</p>
+  </div>
+
+  <div class="case-card">
+    <div class="head">
+      <span class="id">Q14</span>
+      <span class="name">NoSuchMethodError：runbook 抢了 pom 的第一名</span>
+      <span class="slice">hard_dependency</span>
+    </div>
+    <p>查询问“哪两个 inventory-client 版本在 classpath 上”，没有显式说 <code>pom.xml</code>。</p>
+    <p>结果：dependency-conflict runbook 的 <code>Symptoms</code> 排第一（含 <code>NoSuchMethodError</code> 与
+    <code>mvn dependency:tree</code>），pom 的两个 dependency block 排第四/第五；Recall@5=1.0，MRR=0.25。</p>
+    <p><strong>原因：</strong>runbook 讲的是“怎么查”，pom 才是“版本是什么”的证据；查询里的 <code>classpath</code>
+    给了 xml 偏好，但不足以压过 runbook 的精确字符串。</p>
+    <p><strong>可用修法：</strong>把 runbook 当作“下一步动作”的证据，把 pom 当作“事实”的证据；
+    在工具层允许一次检索返回两类 evidence，并让模型在 claim 里分别引用。不要用一个 top-1 把两类需求混在一起。</p>
+  </div>
+
+  <p>
+    这两条 case 说明了一个更普遍的点：<strong>召回成功不等于证据正确。</strong>
+    Recall@5 只问“期望证据在不在前五”，MRR 问“第一条是不是它”。
+    真实 Agent 会先读 top-1，读错文档会浪费一轮上下文，还可能把 runbook 的“建议动作”当成根因。
+    所以检索报告必须同时列 <code>Failures</code> 与 <code>Top-1 misses</code>；
+    前者是“没找到”，后者是“先找了别的”。
+  </p>
+
+  <p>
+    另一个对照是 Q12：Kafka consumer lag 在这套语料里根本没有对应代码。
+    baseline 仍然返回 5 个 40 行窗口；candidate 的 term coverage 为 0，返回 <code>no_answer</code> 与空 evidence。
+    这不是“candidate 更聪明”，而是它有一个显式的拒答门。拒答门本身需要校准：
+    阈值太高会误拒正常查询，太低会放过无关查询；真实项目要同时报 false positive 与 false negative。
+  </p>
+
+  <h2 id="integrate"><span class="num">09</span>接回 RepoMedic：search_code 工具<a class="anchor" href="#integrate">¶</a></h2>
+
+  <p>
+    0019 的工具集里有 <code>read_code</code>（按 repo/path/symbol 读），但没有“按症状找路径”的工具。
+    下一步是在 <code>toolbox.py</code> 里加一个只读工具：
+  </p>
+
+  <pre><code>{
+  "name": "search_code",
+  "purpose": "按自然语言症状、错误类名或栈帧检索代码/配置/runbook",
+  "inputs": ["query", "kind", "path_glob", "top_k"],
+  "outputs": ["evidence"],
+  "risk": "read",
+  "idempotent": true,
+  "requires_approval": false,
+  "token_budget": 1200,
+  "error_modes": ["empty", "timeout", "index_stale"]
+}</code></pre>
+
+  <p>工具返回的 evidence 必须满足 0019 的账本契约：</p>
+
+  <ul>
+    <li>id 由系统分配；模型只引用，不创建。</li>
+    <li>每条 evidence 带 path / symbol / start_line / end_line / text / context / tokens。</li>
+    <li>不向模型暴露 <code>expected</code>、<code>reference</code> 或 <code>eval_cases.json</code>。</li>
+    <li>索引缺失或过期时返回 <code>index_stale</code>，不要静默返回空。</li>
+    <li>检索失败（空结果）是一个合法结果，模型应继续取证或拒答，不是异常。</li>
+  </ul>
+
+  <p>
+    接进循环后，模型的动作序列会从“猜路径 → read_code”变成
+    “search_code(query) → 拿 evidence id → 需要时 read_code 展开 → 写 claim 引用 id”。
+    四道守卫不变：schema / citation / evidence / policy；检索层只是给 evidence ledger 提供更多、更精确的来源。
+    审计上要把 <code>search_code</code> 的 query 与返回的 evidence id 写进 trace，
+    这样失败时能区分“检索没找到”和“模型没引用”。
+  </p>
+
+  <div class="callout win">
+    <span class="label">M3 的下一步</span>
+    <p>
+      把 RAG、记忆、HITL、tracing 装进同一条 run：20 例评测集、真模型跑 3 次、报 pass^3、
+      coverage、成本与安全。检索层单独报 Recall@5 / MRR / context tokens；
+      Agent 层报 outcome / evidence coverage / citation / unsafe。
+      两层分开报，失败才能归因到“没找到”“没引用”“读错了”还是“动作不授权”。
+    </p>
+  </div>
+
+  <h2 id="java"><span class="num">10</span>和 Java 后端对照<a class="anchor" href="#java">¶</a></h2>
+
+  <table>
+    <thead><tr><th>Java / 后端</th><th>本课对应</th><th>关键差别</th></tr></thead>
+    <tbody>
+      <tr><td>JavaParser / AST</td><td>结构分块（方法、类、配置 key）</td><td>生产用 parser；lab 用括号匹配做教学替身</td></tr>
+      <tr><td>Maven dependency:tree</td><td>pom dependency block + version 证据</td><td>检索只找证据；版本冲突判断仍是规则/模型</td></tr>
+      <tr><td>数据库索引 / EXPLAIN</td><td>BM25 倒排索引 + 字段权重</td><td>检索也要看“为什么这条排第一”，reasons 就是 EXPLAIN</td></tr>
+      <tr><td>接口契约</td><td>tool schema + evidence schema</td><td>模型输出是外部输入，必须有 schema 与校验</td></tr>
+      <tr><td>分页 / offset</td><td>start_line / end_line</td><td>引用 span 必须闭区间、1-based、可验证</td></tr>
+      <tr><td>单元测试 / 回归</td><td>retrieval golden set + ablation</td><td>调参集与验收集分开，防止过拟合</td></tr>
+      <tr><td>链路追踪</td><td>reasons + diagnostics + report</td><td>能回答“哪一层把这条排上来的”</td></tr>
+      <tr><td>接口版本</td><td>chunk schema / index version</td><td>索引过期要显式报错，不静默降级</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    一个特别值得迁移的习惯是“先定义证据契约，再选检索算法”。
+    Java 后端不会先选一个 ORM 再想接口返回什么字段；代码 RAG 也不应该先选 embedding 模型，
+    再想 citation 怎么落到行。path / symbol / span / quote 这套契约先定下来，
+    BM25、dense、hybrid 都只是可替换的实现。
+  </p>
+
+  <h2 id="quiz"><span class="num">11</span>检验一下<a class="anchor" href="#quiz">¶</a></h2>
+
+  <p class="small">先自己想，再点选项。答错会给出解释。</p>
+
+  <div class="quiz" data-quiz>
+    <div class="quiz-q" data-answer="a" data-explain="代码分块要保留方法与类边界，否则会切断控制流，也让行号引用落到半个方法上。固定 40 行窗口只能做 baseline 或兜底。">
+      <p class="quiz-prompt">代码分块最重要的边界是？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>按方法类边界</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>固定行窗口切</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>每十行切一次</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>按字符数切分</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="d" data-explain="CamelCase 拆分让 maximumPoolSize、maximum-pool-size、setMaximumPoolSize 共享 maximum/pool/size，从而能互相匹配；完整标识符仍然保留，用于精确匹配。">
+      <p class="quiz-prompt">拆 CamelCase 的主要目的是？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>减少上下文长度</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>统一大小写形式</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>增加随机性权重</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>拆出可匹配词项</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="c" data-explain="查询里出现 application.yml 是用户给出的强文件约束；本 lab 会过滤到该文件再排序，并把 file_filter 写进 diagnostics，方便发现“过滤太狠”。">
+      <p class="quiz-prompt">查询里出现 application.yml 时？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>完全忽略文件名</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>删除查询再检索</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>过滤到该文件内</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>只检索文档目录</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="b" data-explain="citation 校验只证明 id 存在、path 匹配、span 在 evidence 内、quote 在 span 内。它不能证明证据支持结论；支持性要 NLI / judge / 人工。">
+      <p class="quiz-prompt">citation 校验通过能证明？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>结论必然正确</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>引用位置存在</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>证据支持结论</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>模型没有幻觉</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="a" data-explain="baseline 没有 no-answer gate，对 Kafka consumer lag 这种语料里不存在的查询也会返回 top-5 窗口。negative FP=1 说明它缺少拒答能力，不是“多返回一点更安全”。">
+      <p class="quiz-prompt">baseline 的 negative FP=1 说明？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>无关查询也回答</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>拒答能力很强</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>召回水平很低</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>上下文成本高</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="d" data-explain="Recall@5 高说明期望证据在 top-5；MRR 低说明第一条不是它。Q13/Q14 就是这种情况：recall=1.0、MRR=0.25，模型会先读 runbook 而不是配置/pom。">
+      <p class="quiz-prompt">Recall 高但 MRR 低说明？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>完全没找到证据</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>上下文长度过大</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>单次成本过高</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>找到但非第一条</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="c" data-explain="Q13/Q14 的查询几乎逐字包含了 runbook 里的症状词，BM25 会把文档排前；配置/pom 只有键值或版本。修法可以是文件提示、kind 意图或调整 rerank，但要先看是否牺牲其他 case。">
+      <p class="quiz-prompt">Q13/Q14 top-1 是 runbook，因为？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>语料中没有配置</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>文件过滤太严格</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>症状词抬高文档</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>预算设置得太小</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-q" data-answer="a" data-explain="去掉 identifier splitting 后，maximumPoolSize 与 maximum-pool-size / setMaximumPoolSize 不再共享词项，复合标识符匹配会失效；行号、文件名与安全策略不受这一层影响。">
+      <p class="quiz-prompt">去掉 identifier splitting 先影响？</p>
+      <button class="quiz-opt" data-opt="a"><span class="letter">A</span>复合标识符失配</button>
+      <button class="quiz-opt" data-opt="b"><span class="letter">B</span>行号会全部错位</button>
+      <button class="quiz-opt" data-opt="c"><span class="letter">C</span>配置文件名失效</button>
+      <button class="quiz-opt" data-opt="d"><span class="letter">D</span>安全策略被绕过</button>
+      <div class="quiz-feedback" hidden></div>
+    </div>
+
+    <div class="quiz-score" aria-live="polite"></div>
+  </div>
+
+  <h2 id="reading"><span class="num">12</span>本课精读<a class="anchor" href="#reading">¶</a></h2>
+
+  <div class="source-card">
+    <div class="label">本课精读</div>
+    <h3>cAST：用 AST 做结构分块，以及两个必要的对照</h3>
+    <p>
+      先读 cAST 的摘要、方法与实验：它解决的是“按行切会切断函数”的问题，
+      用 AST 递归切分过大的节点、合并大小合适的兄弟节点，并给出 RepoEval Recall@5 +4.3、
+      SWE-bench Pass@1 +2.67 的结果。读的时候问自己：我的语料里，方法边界是否比行窗口更值钱？
+      我的引用是否要求行级精度？如果答案是否定的，结构分块可能不是第一优先级。
+    </p>
+    <p>
+      再读 Practical Code RAG at Scale 作为反方：在 Long Code Arena 上，按行切分在不同预算下
+      与语法感知切分打平，BM25 + word splitting 在 PL→PL 上质量/延迟最好。它不是否定 cAST，
+      而是提醒你“分块策略要跟任务与预算一起测”。最后读 CoIR 的 benchmark 设计：
+      10 个数据集、8 类任务、7 个领域、14 种语言、NDCG@10，理解为什么“没有单一模型通吃”。
+    </p>
+    <p>
+      <a href="https://arxiv.org/abs/2506.15655">cAST (arXiv:2506.15655)</a> ·
+      <a href="https://arxiv.org/abs/2510.20609">Practical Code RAG at Scale (arXiv:2510.20609)</a> ·
+      <a href="https://arxiv.org/abs/2407.02883">CoIR (arXiv:2407.02883)</a> ·
+      <a href="https://www.anthropic.com/research/contextual-retrieval">Anthropic — Contextual Retrieval</a> ·
+      <a href="https://www.elastic.co/guide/en/elasticsearch/reference/current/index-modules-similarity.html">Elasticsearch — BM25 similarity</a> ·
+      <a href="https://www.pinecone.io/learn/chunking-strategies/">Pinecone — Chunking Strategies</a>
+    </p>
+    <p class="small">
+      选读：<a href="https://arxiv.org/abs/2401.05856">Seven Failure Points When Engineering a RAG System</a> ·
+      <a href="https://arxiv.org/abs/2305.14627">ALCE: Enabling LLMs to Generate Text with Citations</a> ·
+      <a href="https://www.pinecone.io/learn/series/rag/rerankers/">Pinecone — Rerankers and Two-Stage Retrieval</a>
+    </p>
+  </div>
+
+  <p class="small center no-print">
+    打印版：<a href="../reference/code-rag-checklist.html">代码 RAG 检索清单</a> ·
+    接 M3 前逐项过一遍。
+  </p>
+
+  <div class="callout accent">
+    <span class="label">卡住了？</span>
+    <p>
+      回到终端问你的老师：“为什么 Q13 的 recall 是 1.0 但 MRR 只有 0.25？”
+      “runbook 和配置都命中时，应该让谁排第一？”
+      “文件提示做成硬过滤，什么时候会反噬？”
+      “我的真实仓库很大，固定窗口 baseline 还够用吗？”
+      或者把 <code>python3 code_rag_cli.py search &lt;query&gt;</code> 的 top-5 与 reasons 贴过来，
+      我们一起定位到 chunk、token、rerank、evidence 或 citation 的某一层。
+    </p>
+  </div>
+
+  <p class="small center no-print" style="margin-top:2.2rem;">
+    下一站：把 <code>search_code</code> 接进 0019 的循环，用 20 例评测集跑真模型三次，
+    拿到 M3 报告——根因准确率、evidence coverage、pass^3、成本与安全一起看。
+    检索层的 Recall@5 只是其中一行，不是终点。
+  </p>
+
+  <nav class="footer-nav">
+    <a href="0019-vertical-slice.html">← 第 19 课：第一条垂直切片</a>
+    <a href="../reference/course-roadmap.html">课程路线图</a>
+    <a href="../reference/code-rag-checklist.html">代码 RAG 清单</a>
+    <a class="next" href="../reference/course-roadmap.html#project">下一站：M3 闭环 →</a>
+  </nav>
+
+</main>
+
+<script src="../assets/course.js"></script>
+</body>
+</html>
